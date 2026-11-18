@@ -54,6 +54,7 @@ let
     github = "keys/personal-github";
     slack-app-secret = "keys/genlayer-slack";
     brave = "keys/brave";
+    executor-ssh = "keys/ya-coder-executor";
   };
 
   writerGroups = map (server: "${server}-writer") servers;
@@ -73,7 +74,57 @@ let
     };
   };
 
+  # Executor VMs from ./coder-vm; `host` is an ssh_config alias below
+  vms =
+    lib.mapAttrs
+      (name: hostName: {
+        inherit hostName;
+        vm = import ../vm/lib.nix name;
+        guest = inputs.self.nixosConfigurations.${name}.config.kp2pml30;
+      })
+      {
+        coder-nanopi = "127.0.0.1";
+        coder-mini = "mini.ts.kp2pml30.moe";
+      };
+  executorKey = "/run/credentials/${user}.service/executor-ssh";
+
+  # Copied once into the knowledge checkout, where it stays editable
+  workerTemplate = "${inputs.ya-coder}/artifacts/prompts/templates/worker.md";
+
   harnessConfig = toml.generate "config.toml" {
+    default_model_profile = "balanced";
+    model_profile = {
+      frontier = {
+        provider = "codex";
+        model = "gpt-5.6-sol";
+        effort = "high";
+      };
+      balanced = {
+        provider = "codex";
+        model = "gpt-5.6-luna";
+        effort = "medium";
+      };
+    };
+    seniority = {
+      rex.model_profile = "frontier";
+      dex.model_profile = "balanced";
+    };
+
+    executor = lib.mapAttrs (name: v: {
+      transport = "ssh";
+      host = name;
+      root = "${v.vm.workDir}/coder";
+      inherit (v.guest.coder-vm) users;
+      # builds go through the VM host's nix-daemon
+      pass_env = [ "NIX_REMOTE" ];
+    }) vms;
+
+    replica.template.worker = {
+      groups = [ "worker" ];
+      seniority = "dex";
+      executor = "coder-mini";
+    };
+
     mcp_servers =
       lib.mapAttrs (_: url: { inherit url; }) bearerServers
       // {
@@ -113,8 +164,49 @@ let
           groups = [ ];
           kind.external.adapter = "tui";
         }
+        # The ID of the account the harness synthesizes without one, so its trace carries over
+        {
+          name = "coder";
+          id = "dbcb6bdc-a1da-5566-98f9-d5af521d6fc0";
+          groups = [
+            "coder"
+            "lead"
+          ]
+          ++ writerGroups;
+          kind.ai = {
+            seniority = "rex";
+            class = "persistent";
+            executor = "coder-nanopi";
+          };
+        }
       ];
-    groups = lib.concatMap (server: [
+    resources = [
+      {
+        kind = "tool";
+        path = "spawn/worker";
+        allowed_call_groups = [ "lead" ];
+      }
+      {
+        kind = "tool";
+        path = "knowledge_search";
+        allowed_call_groups = [ "coder" ];
+      }
+      {
+        kind = "tool";
+        path = "knowledge_update";
+        allowed_call_groups = [ "coder" ];
+      }
+    ];
+    groups = [
+      # the knowledge checkout's seed access grants `coder`
+      { name = "coder"; }
+      { name = "lead"; }
+      {
+        name = "worker";
+        includes = servers;
+      }
+    ]
+    ++ lib.concatMap (server: [
       { name = server; }
       {
         name = "${server}-writer";
@@ -174,6 +266,27 @@ in
 
   environment.systemPackages = [ ctl ];
 
+  # `originalhost`: `host` would see the HostName set above it
+  programs.ssh.extraConfig =
+    lib.concatStrings (
+      lib.mapAttrsToList (name: v: ''
+        Host ${name}
+          HostName ${v.hostName}
+          Port ${toString v.guest.coder-vm.sshPort}
+          User ${v.guest.vm.user}
+      '') vms
+    )
+    + ''
+      Match localuser ${user} originalhost ${lib.concatStringsSep "," (lib.attrNames vms)}
+        # slirp forwards IPv4 only
+        AddressFamily inet
+        IdentityFile ${executorKey}
+        IdentitiesOnly yes
+        UserKnownHostsFile ${stateDir}/.ssh/known_hosts
+        # guest host keys persist in their share, so the first one seen is pinned
+        StrictHostKeyChecking accept-new
+    '';
+
   systemd.services.ya-coder = {
     description = "ya coder harness";
     wantedBy = [ "multi-user.target" ];
@@ -181,6 +294,8 @@ in
     after = [
       "network-online.target"
       "decrypt-secrets.service"
+      # ordering only: the harness reconnects to executors that come up later
+      "microvm@coder-nanopi.service"
     ];
     requires = [ "decrypt-secrets.service" ];
     partOf = [ "decrypt-secrets.service" ];
@@ -190,6 +305,7 @@ in
       pkgs.coreutils
       pkgs.git
       pkgs.jq
+      pkgs.openssh
       pkgs.util-linux
     ];
 
@@ -197,7 +313,14 @@ in
     # auth.json also holds OAuth tokens, so entries are merged, not replaced
     preStart = ''
       umask 077
-      mkdir -p ${configDir} ${dirOf authFile}
+      mkdir -p ${configDir} ${dirOf authFile} ${stateDir}/.ssh
+
+      # The harness seeds an empty checkout and only then validates replica templates,
+      # so the very first start fails once and the restart lands here
+      knowledge=${harnessRoot}/knowledge
+      if [ -e "$knowledge/.meta.toml" ] && [ ! -e "$knowledge/templates/worker.md" ]; then
+        install -D -m 0644 ${workerTemplate} "$knowledge/templates/worker.md"
+      fi
       ln -sfn ${harnessConfig} ${configDir}/config.toml
       ln -sfn ${accountsConfig} ${configDir}/accounts.toml
 

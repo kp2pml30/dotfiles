@@ -30,3 +30,14 @@ redis-rspamd = 1401
 virtualMail = 1400
 # webhooks and mail classifier (nanopi-m5)
 hooks = 1410
+
+# ya-coder executor VMs (coder-nanopi, coder-mini): 1 workload user per agent, then the daemon
+ai-1 = 1611
+ai-2 = 1612
+ai-3 = 1613
+ai-4 = 1614
+ai-5 = 1615
+ai-6 = 1616
+ai-7 = 1617
+ai-8 = 1618
+ai-executor = 1610

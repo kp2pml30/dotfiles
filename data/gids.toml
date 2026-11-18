@@ -2,6 +2,9 @@
 
 acme = 993
 ai = 1600
+# executor VMs: the workload users' shared group, and the daemon's group
+ai-agents = 1611
+ai-executor = 1610
 boot-unlocker = 1300
 certreaders = 990
 coredns = 989

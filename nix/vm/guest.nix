@@ -1,5 +1,6 @@
 {
   config,
+  options,
   pkgs,
   lib,
   ...
@@ -40,97 +41,111 @@ in
       default = 4;
       description = "Virtual cores.";
     };
+    builderGroup = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Group whose members also build through the host. The key then stays root-owned: ssh accepts a group-readable key only from a reader that does not own it.";
+    };
   };
 
-  config = {
-    networking = {
-      hostName = cfg.name;
-      useDHCP = lib.mkForce false;
-      useNetworkd = true;
-    };
-    systemd.network.networks."10-eth" = {
-      matchConfig.Type = "ether";
-      networkConfig.DHCP = "yes";
-    };
-
-    microvm = {
-      hypervisor = "qemu";
-      inherit (cfg) mem vcpu;
-
-      shares = [
-        # The host owns the store; the guest never writes one. No writable
-        # overlay on purpose: it would give the guest a second, diverging db.
-        # `cache = "auto"` keeps virtiofsd's 1s dentry timeouts, so a path the
-        # host just built can read as missing for up to a second; "never" trades
-        # that away for a lookup round trip on every store access.
-        {
-          tag = "ro-store";
-          source = "/nix/store";
-          mountPoint = "/nix/store";
-          proto = "virtiofs";
-          readOnly = true;
-        }
-        {
-          tag = "vm-work";
-          source = vm.workDir;
-          mountPoint = vm.workDir;
-          proto = "virtiofs";
-        }
-      ];
-
-      interfaces = [
-        {
-          type = "user";
-          id = "vm-${cfg.name}";
-          inherit mac;
-        }
-      ];
-
-      vsock = {
-        cid = cfg.cid;
-        ssh.enable = true;
+  config = lib.mkMerge [
+    (lib.optionalAttrs (options ? home-manager) {
+      # a guest-side collect would run against the read-only store
+      home-manager.users.${cfg.user}.nix.gc.automatic = lib.mkForce false;
+    })
+    {
+      networking = {
+        hostName = cfg.name;
+        useDHCP = lib.mkForce false;
+        useNetworkd = true;
       };
-    };
+      systemd.network.networks."10-eth" = {
+        matchConfig.Type = "ether";
+        networkConfig.DHCP = "yes";
+      };
 
-    # Everything outside the work dir is tmpfs and dies with the VM, so the
-    # user's home lives in the share; home-manager follows users.users.<u>.home.
-    users.users.${cfg.user}.home = vm.homeDir;
-    # a guest-side collect would run against the read-only store
-    home-manager.users.${cfg.user}.nix.gc.automatic = lib.mkForce false;
-    systemd.tmpfiles.rules = [
-      "d ${vm.homeDir} 0700 ${cfg.user} users -"
-      "z ${vm.identityFile} 0600 ${cfg.user} users -"
-    ];
+      microvm = {
+        hypervisor = "qemu";
+        inherit (cfg) mem vcpu;
 
-    programs.ssh.extraConfig = ''
-      Host ${vm.hostAddress}
-        User ${vm.builderUser}
-        IdentityFile ${vm.identityFile}
-        IdentitiesOnly yes
-        UserKnownHostsFile ${vm.knownHostsFile}
-    '';
+        shares = [
+          # The host owns the store; the guest never writes one. No writable
+          # overlay on purpose: it would give the guest a second, diverging db.
+          # `cache = "auto"` keeps virtiofsd's 1s dentry timeouts, so a path the
+          # host just built can read as missing for up to a second; "never" trades
+          # that away for a lookup round trip on every store access.
+          {
+            tag = "ro-store";
+            source = "/nix/store";
+            mountPoint = "/nix/store";
+            proto = "virtiofs";
+            readOnly = true;
+          }
+          {
+            tag = "vm-work";
+            source = vm.workDir;
+            mountPoint = vm.workDir;
+            proto = "virtiofs";
+          }
+        ];
 
-    nix = {
-      settings.extra-experimental-features = [ "mounted-ssh-store" ];
+        interfaces = [
+          {
+            type = "user";
+            id = "vm-${cfg.name}";
+            inherit mac;
+          }
+        ];
 
-      # The host is the only store owner; a guest daemon would be a second
-      # writer against the same /nix/store.
-      gc.automatic = lib.mkForce false;
-      optimise.automatic = lib.mkForce false;
-    };
-    systemd.services.nix-daemon.enable = false;
-    systemd.sockets.nix-daemon.enable = false;
+        vsock = {
+          cid = cfg.cid;
+          ssh.enable = true;
+        };
+      };
 
-    # Deliberately pam_env rather than nix.conf or environment.variables:
-    # boot-time nix (microvm's registerClosure, home-manager activation, which
-    # runs a login shell) must keep using the local db, while every login
-    # session goes to the host.
-    environment.sessionVariables.NIX_REMOTE = "mounted-ssh-ng://${vm.builderUser}@${vm.hostAddress}";
-    security.sudo.extraConfig = ''
-      Defaults env_keep += "NIX_REMOTE"
-    '';
+      # Everything outside the work dir is tmpfs and dies with the VM, so the
+      # user's home lives in the share; home-manager follows users.users.<u>.home.
+      users.users.${cfg.user}.home = vm.homeDir;
+      systemd.tmpfiles.rules = [
+        "d ${vm.homeDir} 0700 ${cfg.user} users -"
+        (
+          if cfg.builderGroup == null then
+            "z ${vm.identityFile} 0600 ${cfg.user} users -"
+          else
+            "z ${vm.identityFile} 0640 root ${cfg.builderGroup} -"
+        )
+      ];
 
-    # `nixos-rebuild` here would write to a read-only store.
-    system.switch.enable = lib.mkForce false;
-  };
+      programs.ssh.extraConfig = ''
+        Host ${vm.hostAddress}
+          User ${vm.builderUser}
+          IdentityFile ${vm.identityFile}
+          IdentitiesOnly yes
+          UserKnownHostsFile ${vm.knownHostsFile}
+      '';
+
+      nix = {
+        settings.extra-experimental-features = [ "mounted-ssh-store" ];
+
+        # The host is the only store owner; a guest daemon would be a second
+        # writer against the same /nix/store.
+        gc.automatic = lib.mkForce false;
+        optimise.automatic = lib.mkForce false;
+      };
+      systemd.services.nix-daemon.enable = false;
+      systemd.sockets.nix-daemon.enable = false;
+
+      # Deliberately pam_env rather than nix.conf or environment.variables:
+      # boot-time nix (microvm's registerClosure, home-manager activation, which
+      # runs a login shell) must keep using the local db, while every login
+      # session goes to the host.
+      environment.sessionVariables.NIX_REMOTE = "mounted-ssh-ng://${vm.builderUser}@${vm.hostAddress}";
+      security.sudo.extraConfig = ''
+        Defaults env_keep += "NIX_REMOTE"
+      '';
+
+      # `nixos-rebuild` here would write to a read-only store.
+      system.switch.enable = lib.mkForce false;
+    }
+  ];
 }

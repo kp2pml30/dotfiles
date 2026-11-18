@@ -10,6 +10,61 @@ let
   vmLib = import ./lib.nix;
   perVm = f: lib.mapAttrs' (name: vm: f name (vmLib name) vm) cfg.vms;
   builderUsers = map (name: (vmLib name).builderUser) (builtins.attrNames cfg.vms);
+
+  # Egress filtering for `isolate`: the firewall owns 1 static chain per VM, and the VM's
+  # unit jumps to it from its own cgroup, which xt_cgroup resolves only while it exists
+  isolated = lib.attrNames (lib.filterAttrs (_: vm: vm.isolate) cfg.vms);
+  egressChain = name: "vmeg-${name}";
+  families = [
+    {
+      cmd = "${config.networking.firewall.package}/bin/iptables";
+      loopback = "127.0.0.0/8";
+      blocked = [
+        "10.0.0.0/8"
+        "100.64.0.0/10"
+        "169.254.0.0/16"
+        "172.16.0.0/12"
+        "192.168.0.0/16"
+      ];
+    }
+    {
+      cmd = "${config.networking.firewall.package}/bin/ip6tables";
+      loopback = "::1/128";
+      blocked = [
+        "fc00::/7"
+        "fe80::/10"
+      ];
+    }
+  ];
+  forFamilies = f: lib.concatMapStrings f families;
+  egressRules =
+    name:
+    forFamilies (
+      f:
+      let
+        chain = egressChain name;
+      in
+      ''
+        ${f.cmd} -w -N ${chain} 2>/dev/null || ${f.cmd} -w -F ${chain}
+        # replies on the forwarded sshd port
+        ${f.cmd} -w -A ${chain} -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+        # the builder's sshd and the host resolver
+        ${f.cmd} -w -A ${chain} -d ${f.loopback} -p tcp -m multiport --dports 22,53 -j RETURN
+        ${f.cmd} -w -A ${chain} -d ${f.loopback} -p udp --dport 53 -j RETURN
+      ''
+      + lib.concatMapStrings (net: ''
+        ${f.cmd} -w -A ${chain} -d ${net} -j REJECT
+      '') ([ f.loopback ] ++ f.blocked)
+    );
+  # `-D` resolves the cgroup path too, so a jump left from a crash stays; it matches nothing
+  egressJump =
+    op: name:
+    "set -e\n"
+    + forFamilies (f: ''
+      ${f.cmd} -w ${op} vm-egress -m cgroup --path system.slice/system-microvm.slice/microvm@${name}.service -j ${egressChain name}${
+        lib.optionalString (op == "-D") " || true"
+      }
+    '');
 in
 {
   imports = [ inputs.microvm.nixosModules.host ];
@@ -28,6 +83,15 @@ in
           type = lib.types.bool;
           default = false;
           description = "Start with the host.";
+        };
+        options.isolate = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Keep the guest off the host's loopback (except the builder's sshd and DNS),
+            private ranges and the tailnet. slirp otherwise lets it reach all of them as
+            the host itself, e.g. a mail server trusting 127.0.0.0/8.
+          '';
         };
       }
     );
@@ -48,9 +112,25 @@ in
       "d /nix/var/nix/gcroots/microvms 0755 root root -"
     ]
     ++ lib.concatMap (name: [
+      # virtiofsd needs the share source; `-` leaves an existing one as it is
+      "d ${(vmLib name).workDir} - - - -"
       "L+ /nix/var/nix/gcroots/microvms/${name}-current - - - - ${config.microvm.stateDir}/${name}/current"
       "L+ /nix/var/nix/gcroots/microvms/${name}-booted - - - - ${config.microvm.stateDir}/${name}/booted"
     ]) (builtins.attrNames cfg.vms);
+
+    assertions = map (name: {
+      assertion = lib.stringLength (egressChain name) <= 28;
+      message = "kp2pml30.vms.${name}: name too long for its iptables chain";
+    }) isolated;
+
+    # `vm-egress` holds the units' jumps, so a firewall reload keeps it
+    networking.firewall.extraCommands = lib.mkIf (isolated != [ ]) (
+      forFamilies (f: ''
+        ${f.cmd} -w -N vm-egress 2>/dev/null || true
+        ${f.cmd} -w -C OUTPUT -j vm-egress 2>/dev/null || ${f.cmd} -w -I OUTPUT -j vm-egress
+      '')
+      + lib.concatMapStrings egressRules isolated
+    );
 
     services.openssh = {
       enable = true;
@@ -71,43 +151,58 @@ in
       }
     );
 
-    systemd.services = perVm (
-      name: v: _:
-      lib.nameValuePair "vm-builder-key-${name}" {
-        description = "Builder credentials for MicroVM '${name}'";
-        before = [ "microvm@${name}.service" ];
-        requiredBy = [ "microvm@${name}.service" ];
-        # needs the host key that the guest is told to expect
-        after = [ "sshd-keygen.service" ];
-        wants = [ "sshd-keygen.service" ];
-        wantedBy = [ "multi-user.target" ];
-        path = with pkgs; [
-          openssh
-          coreutils
-        ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-        };
-        script = ''
-          set -euo pipefail
-          mkdir -p ${v.sshDir} ${builtins.dirOf v.authorizedKeysFile}
+    systemd.services =
+      lib.genAttrs (map (name: "microvm@${name}") isolated) (
+        unit:
+        let
+          name = lib.removePrefix "microvm@" unit;
+          script = op: "+${pkgs.writeShellScript "vm-egress-${op}-${name}" (egressJump op name)}";
+        in
+        {
+          after = [ "firewall.service" ];
+          wants = [ "firewall.service" ];
+          # the cgroup exists from the first Exec*; a missing chain keeps the VM down
+          serviceConfig.ExecStartPre = [ (script "-A") ];
+          serviceConfig.ExecStopPost = [ (script "-D") ];
+        }
+      )
+      // perVm (
+        name: v: _:
+        lib.nameValuePair "vm-builder-key-${name}" {
+          description = "Builder credentials for MicroVM '${name}'";
+          before = [ "microvm@${name}.service" ];
+          requiredBy = [ "microvm@${name}.service" ];
+          # needs the host key that the guest is told to expect
+          after = [ "sshd-keygen.service" ];
+          wants = [ "sshd-keygen.service" ];
+          wantedBy = [ "multi-user.target" ];
+          path = with pkgs; [
+            openssh
+            coreutils
+          ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          script = ''
+            set -euo pipefail
+            mkdir -p ${v.sshDir} ${builtins.dirOf v.authorizedKeysFile}
 
-          if [ ! -e ${v.identityFile} ]; then
-            ssh-keygen -t ed25519 -N "" -C ${v.builderUser} -f ${v.identityFile}
-          fi
+            if [ ! -e ${v.identityFile} ]; then
+              ssh-keygen -t ed25519 -N "" -C ${v.builderUser} -f ${v.identityFile}
+            fi
 
-          # the account exists for exactly one operation
-          printf 'command="%s daemon --stdio",restrict %s\n' \
-            ${config.nix.package}/bin/nix "$(cat ${v.identityFile}.pub)" \
-            > ${v.authorizedKeysFile}
-          chmod 0644 ${v.authorizedKeysFile}
+            # the account exists for exactly one operation
+            printf 'command="%s daemon --stdio",restrict %s\n' \
+              ${config.nix.package}/bin/nix "$(cat ${v.identityFile}.pub)" \
+              > ${v.authorizedKeysFile}
+            chmod 0644 ${v.authorizedKeysFile}
 
-          printf '%s %s\n' ${v.hostAddress} "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" \
-            > ${v.knownHostsFile}
-          chmod 0644 ${v.knownHostsFile}
-        '';
-      }
-    );
+            printf '%s %s\n' ${v.hostAddress} "$(cat /etc/ssh/ssh_host_ed25519_key.pub)" \
+              > ${v.knownHostsFile}
+            chmod 0644 ${v.knownHostsFile}
+          '';
+        }
+      );
   };
 }

@@ -148,6 +148,53 @@
           };
         }
       ];
+      # Executor guest for the ya-coder harness on nanopi-m5; see ./nix/coder-vm
+      coder-vm =
+        {
+          name,
+          system,
+          hostId,
+          cid,
+          sshAddress,
+          mem,
+          vcpu,
+        }:
+        nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = [
+            {
+              networking.hostId = hostId;
+              time.timeZone = "Asia/Tokyo";
+            }
+
+            inputs.microvm.nixosModules.microvm
+
+            ./nix/common.nix
+
+            ./nix/vm/guest.nix
+
+            ./nix/coder-vm
+
+            {
+              kp2pml30 = {
+                short-hostname = name;
+                vm = {
+                  inherit
+                    name
+                    cid
+                    mem
+                    vcpu
+                    ;
+                };
+                coder-vm.sshAddress = sshAddress;
+              };
+            }
+          ];
+          specialArgs = additionalArgs // {
+            inherit system;
+          };
+        };
+
       # nix/server submodules take these as module args even with all
       # services off.
       nanopi-m5-specialArgs = additionalArgs // {
@@ -257,6 +304,10 @@
                 qemu = true;
 
                 vms.agent-vm = { };
+                vms.coder-mini = {
+                  autostart = true;
+                  isolate = true;
+                };
 
                 xray-client = true;
                 xray-client-id = "mini";
@@ -382,6 +433,28 @@
           };
         };
 
+        # Persistent agents; only nanopi-m5's harness reaches it, over loopback
+        coder-nanopi = coder-vm {
+          name = "coder-nanopi";
+          system = "aarch64-linux";
+          hostId = "c0de0001";
+          cid = 43;
+          sshAddress = "127.0.0.1";
+          mem = 6144;
+          vcpu = 6;
+        };
+
+        # Replicas; nanopi-m5's harness reaches it over the tailnet, which mini's firewall trusts
+        coder-mini = coder-vm {
+          name = "coder-mini";
+          system = "x86_64-linux";
+          hostId = "c0de0002";
+          cid = 44;
+          sshAddress = "0.0.0.0";
+          mem = 8192;
+          vcpu = 8;
+        };
+
         # Deployed system: root on encrypted zfs on NVMe, unlocked over ssh (LAN
         # or tailnet) from the initrd. Flashing/rescue happens from nanopi-m5-sd below.
         nanopi-m5 = nixpkgs.lib.nixosSystem {
@@ -392,7 +465,14 @@
             ./nix/server/mail/host.nix
             ./nix/server/ya-coder.nix
 
+            ./nix/vm
+
             {
+              kp2pml30.vms.coder-nanopi = {
+                autostart = true;
+                isolate = true;
+              };
+
               kp2pml30.server = {
                 tunnel = "host";
                 forgejo = true;

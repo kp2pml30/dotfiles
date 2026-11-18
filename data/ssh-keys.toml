@@ -17,3 +17,6 @@ nanopi-m5-host = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOwNQCB9oTs9zqGnrM3x9Eo6wp
 
 # vdsina's forgejo ssh relay, only reaches the dispatch command on nanopi-m5
 forgejo-relay = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDEW8Ez8XhlgadeFIV9fhUGEi19XupYHa5p8AHEj3MYc forgejo-relay"
+
+# ya-coder harness on nanopi-m5 -> executor VMs; private half in nix/secrets keys/ya-coder-executor
+ya-coder-executor = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIP+Q/l9We46+gPryaLt+pkgj7Yk4R8rBolRJetiC+Sg8 ya-coder-executor"
