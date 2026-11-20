@@ -1,6 +1,6 @@
 ---
 name: dsh
-description: Use when delegating a task, review or research to DeepSeek Harness (`dsh`, ChatGPT Codex models) — one-shot headless runs, long-lived multi-turn ACP sessions you can steer, cancel and approve, or sending a message into a user's running dsh-tui session. Also use when the user says /dsh or asks to "ask dsh / deepseek".
+description: Use when delegating a task, review or research to DeepSeek Harness (`dsh`, ChatGPT Codex models) — long-lived multi-turn ACP sessions you can steer, cancel and approve (the default), one-shot headless runs, or sending a message into a user's running dsh-tui session. Also use when the user says /dsh or asks to "ask dsh / deepseek".
 ---
 
 # dsh — DeepSeek Harness
@@ -9,8 +9,8 @@ description: Use when delegating a task, review or research to DeepSeek Harness 
 
 |Way|Use for|Models|
 |---|---|---|
-|**Headless** (`dsh headless`)|1 task, 1 answer. Default for delegation|Codex|
-|**ACP** (`dsh --profile acp`)|Multi-turn work you own: steer, cancel, approve, run several sessions|Codex|
+|**ACP** (`dsh --profile acp`)|Default for delegation: multi-turn work you own; steer, cancel, approve, run several sessions|Codex|
+|**Headless** (`dsh headless`)|1 fire-and-forget task that runs until done, 1 answer|Codex|
 |**Inject** into a live `dsh-tui`|A session the user already runs. Only when asked|Whatever it uses|
 
 **Always use Codex** (`openai-codex`, covered by the ChatGPT subscription).
