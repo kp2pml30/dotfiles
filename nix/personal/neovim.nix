@@ -17,7 +17,7 @@ let
         rev = rev;
       };
     };
-  nvimConfig = builtins.readFile (rootPath + "/home/.config/nvim/base.vim");
+  nvimConfig = builtins.readFile (rootPath + "/home/.config/nvim/init.lua");
 in
 {
   home-manager.users.${cfg.username}.programs.neovim = {
@@ -30,6 +30,7 @@ in
     plugins = with pkgs.vimPlugins; [
       nvim-treesitter.withAllGrammars
       nvim-autopairs
+      nvim-lspconfig
       nerdtree
       tokyonight-nvim
       ((fromGitHub "a4bef5b4fc1f064f2f673172252028eae18191c9" "romgrk/barbar.nvim").overrideAttrs (
@@ -50,6 +51,6 @@ in
       (fromGitHub "4fc505ac7bd7692824a142e96e5f529c133862f8" "nvim-tree/nvim-web-devicons")
     ];
 
-    extraConfig = nvimConfig;
+    initLua = nvimConfig;
   };
 }
