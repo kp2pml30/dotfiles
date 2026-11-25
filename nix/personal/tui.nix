@@ -19,7 +19,15 @@ in
     };
 
     environment.systemPackages = with pkgs; [
-      joshuto
+      # libgit2-sys 0.16 needs libgit2 1.7, nixpkgs has a newer one
+      (joshuto.overrideAttrs (old: {
+        nativeBuildInputs = old.nativeBuildInputs ++ [ pkg-config ];
+        buildInputs = old.buildInputs ++ [ zlib ];
+        # cargoSetupHook exports LIBGIT2_NO_VENDOR=1 before this
+        preBuild = (old.preBuild or "") + ''
+          export LIBGIT2_NO_VENDOR=0
+        '';
+      }))
       ncdu
       timewarrior
       p7zip
