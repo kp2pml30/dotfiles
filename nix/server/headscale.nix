@@ -30,7 +30,9 @@ lib.mkIf cfg.headscale {
         # Must be disjoint from server_url's hostname (wg.${cfg.hostname});
         # headscale refuses to start otherwise. Resolved only via MagicDNS.
         base_domain = "ts.${cfg.hostname}";
+        # vdsina's CoreDNS first; MagicDNS falls back to the rest
         nameservers.global = [
+          data.network.tailnet.vdsina
           "1.1.1.1"
           "9.9.9.9"
         ];

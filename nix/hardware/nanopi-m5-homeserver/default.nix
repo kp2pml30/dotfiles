@@ -50,14 +50,21 @@
   # hardware.enableRedistributableFirmware is set by ../common.nix.
 
   networking.useNetworkd = true;
+  # The router's DNS would compete with networking.nameservers, see nix/server/tunnel.nix
   systemd.network.networks."10-eth" = {
     matchConfig.Name = "en* end*";
     networkConfig.DHCP = "yes";
+    dhcpV4Config.UseDNS = false;
+    dhcpV6Config.UseDNS = false;
+    ipv6AcceptRAConfig.UseDNS = false;
   };
   # WiFi fallback: iwd associates (see ../wireless.nix), networkd does DHCP.
   systemd.network.networks."20-wlan" = {
     matchConfig.Name = "wl*";
     networkConfig.DHCP = "yes";
+    dhcpV4Config.UseDNS = false;
+    dhcpV6Config.UseDNS = false;
+    ipv6AcceptRAConfig.UseDNS = false;
   };
 
   security.sudo.wheelNeedsPassword = false;

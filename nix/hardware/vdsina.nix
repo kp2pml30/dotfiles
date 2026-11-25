@@ -65,11 +65,11 @@
       address = "fe80::1";
       interface = "ens3";
     };
+    # Its own CoreDNS first; glibc reads only 3
     nameservers = [
+      "127.0.0.1"
       "1.1.1.1"
-      "8.8.8.8"
-      "2606:4700:4700::1111"
-      "2001:4860:4860::8888"
+      "9.9.9.9"
     ];
   };
 

@@ -45,6 +45,14 @@ lib.mkMerge [
   })
 
   (lib.mkIf (cfg.tunnel == "host") {
+    # vdsina's CoreDNS; resolved moves down the list while it is unreachable
+    networking.nameservers = [
+      tun.vdsina.ipv4
+      tun.vdsina.ipv6
+      "1.1.1.1#one.one.one.one"
+      "9.9.9.9#dns.quad9.net"
+    ];
+
     systemd.network.netdevs."50-${iface}" = {
       netdevConfig = {
         Kind = "wireguard";

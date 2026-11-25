@@ -35,3 +35,4 @@ wg-pub = "DqPfo4l6RfJo8vmXQJB2ouO4XXMkTWhXrklbxZfL1SI="
 # Assigned by headscale; re-enrolling a node changes it. Peers get IPv6 only
 [tailnet]
 nanopi-m5 = "fd7a:115c:a1e0::3"
+vdsina = "fd7a:115c:a1e0::2"
