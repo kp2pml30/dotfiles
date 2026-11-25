@@ -6,6 +6,9 @@ domain = "kp2pml30.moe"
 # Port 25 rejects these; only authenticated submissions may deliver to them
 internal = ["alerts-internal"]
 
+# Local recursive resolver for rspamd only, on loopback
+resolver-port = 5335
+
 [accounts.kp2pml30]
 aliases = [
     "me",

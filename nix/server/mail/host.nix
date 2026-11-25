@@ -98,13 +98,15 @@ in
     x509.useACMEHost = common.fqdn;
 
     # Implicit TLS only; clients reach these over the tailnet (trusted interface)
-    enableImap = false;
-    enableImapSsl = true;
-    enablePop3 = false;
-    enablePop3Ssl = false;
-    enableSubmission = false;
-    enableSubmissionSsl = true;
-    enableManageSieve = true;
+    listeners = {
+      imap.enable = false;
+      imaps.enable = true;
+      pop3.enable = false;
+      pop3s.enable = false;
+      submission.enable = false;
+      submissions.enable = true;
+      manageSieve.enable = true;
+    };
 
     dkim.domains.${domain}.selectors.${dkim.selector}.keyFile = "${keys}/dkim-mail.key";
 
@@ -126,9 +128,21 @@ in
   };
 
   # Spamhaus & co refuse queries arriving through public resolvers
+  services.knot-resolver = {
+    enable = true;
+    settings.network.listen = [
+      {
+        interface = [ "127.0.0.1" ];
+        port = data.mail.resolver-port;
+        kind = "dns";
+      }
+    ];
+  };
+  # The system resolver is set in ../tunnel.nix
+  networking.resolvconf.useLocalResolver = false;
   services.rspamd.locals."options.inc".text = ''
     dns {
-      nameserver = ["127.0.0.1:53"];
+      nameserver = ["127.0.0.1:${toString data.mail.resolver-port}"];
     }
   '';
 
