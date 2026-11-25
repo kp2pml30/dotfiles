@@ -44,6 +44,41 @@ let
     ${zoneRecords}
     ${cfg.zoneExtraRecords}
   '';
+
+  # Separate SOCKS ports never share circuits
+  torPaths = lib.genList (i: {
+    name = "dnscrypt-tor-${toString i}";
+    socks = ports.dns-tor-socks + i;
+    listen = "127.0.0.1:${toString (ports.dns-tor-doh + i)}";
+  }) 3;
+
+  # DoH stamps without pinned addresses: Tor resolves the hosts at its exits
+  dohServers = {
+    cloudflare-onion = "sdns://AgAAAAAAAAAAAAA-ZG5zNHRvcnBubGZzMmlmdXoyczJ5ZjNmYzdyZG1zYmhtNnJ3NzVldWozNXBhYzZhcDI1emdxYWQub25pb24KL2Rucy1xdWVyeQ";
+    quad9 = "sdns://AgAAAAAAAAAAAAANZG5zLnF1YWQ5Lm5ldAovZG5zLXF1ZXJ5";
+    mullvad = "sdns://AgAAAAAAAAAAAAAPZG5zLm11bGx2YWQubmV0Ci9kbnMtcXVlcnk";
+  };
+
+  dnscryptConfig =
+    path:
+    (pkgs.formats.toml { }).generate "${path.name}.toml" {
+      listen_addresses = [ path.listen ];
+      proxy = "socks5://127.0.0.1:${toString path.socks}";
+      force_tcp = true;
+      server_names = lib.attrNames dohServers;
+      lb_strategy = "random";
+      # A fresh onion circuit outlasts the 5s default
+      timeout = 10000;
+      # Minutes, and the minimum; also when a server that failed its probe is retried
+      cert_refresh_delay = 60;
+      # The stamps carry no properties to filter on
+      require_dnssec = false;
+      require_nolog = false;
+      require_nofilter = false;
+      # Tor's own bootstrap stands in for the connectivity probe
+      netprobe_timeout = 0;
+      static = lib.mapAttrs (_: stamp: { inherit stamp; }) dohServers;
+    };
 in
 lib.mkIf cfg.nginx {
   users.users.coredns = {
@@ -62,12 +97,21 @@ lib.mkIf cfg.nginx {
       file ${zoneFile}
     }
 
+    # Tor paths in order, then Cloudflare directly while all of them are down.
+    # Health checks time out after a fixed 1s; dnscrypt-proxy's cache answers them
     dns://.:53 {
-      forward . tls://1.1.1.1 tls://1.0.0.1 {
+      forward . ${lib.concatMapStringsSep " " (p: p.listen) torPaths} tls://1.1.1.1 tls://1.0.0.1 {
         tls_servername cloudflare-dns.com
-        policy random
+        policy sequential
+        # An uncached lookup over Tor takes 1-2s, too close to the 2s default
+        read_timeout 4s
+        # A dead path costs every query a timeout until it is marked down
+        max_fails 1
       }
-      cache
+      cache {
+        prefetch 10
+        serve_stale
+      }
     }
 
     tls://.:853 {
@@ -80,4 +124,41 @@ lib.mkIf cfg.nginx {
     }
   '';
   # networking.networkmanager.insertNameservers = [ "127.0.0.1" ];
+
+  services.tor = {
+    enable = true;
+    client.enable = true;
+    # Replaces the client's default 9050
+    settings.SOCKSPort = lib.mkForce (
+      map (p: {
+        addr = "127.0.0.1";
+        port = p.socks;
+        # Each resolver host gets its own circuit too
+        IsolateDestAddr = true;
+      }) torPaths
+    );
+  };
+
+  systemd.services = lib.listToAttrs (
+    map (
+      p:
+      lib.nameValuePair p.name {
+        description = "DoH over Tor for CoreDNS (${p.listen})";
+        wantedBy = [ "coredns.service" ];
+        before = [ "coredns.service" ];
+        after = [ "tor.service" ];
+        # It retries an unreachable SOCKS port itself; requires would leave it dead after a failed tor start
+        wants = [ "tor.service" ];
+        serviceConfig = {
+          ExecStart = "${lib.getExe pkgs.dnscrypt-proxy} -config ${dnscryptConfig p}";
+          DynamicUser = true;
+          Restart = "on-failure";
+          ProtectSystem = "strict";
+          ProtectHome = true;
+          PrivateTmp = true;
+          NoNewPrivileges = true;
+        };
+      }
+    ) torPaths
+  );
 }

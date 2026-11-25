@@ -102,5 +102,17 @@
       default = 8402;
       description = "nanopi-m5 lego HTTP-01 listener, reached from vdsina nginx over the tunnel";
     };
+
+    dns-tor-socks = lib.mkOption {
+      type = lib.types.int;
+      default = 9150;
+      description = "First of the consecutive localhost Tor SOCKS ports, 1 per CoreDNS Tor path";
+    };
+
+    dns-tor-doh = lib.mkOption {
+      type = lib.types.int;
+      default = 5350;
+      description = "First of the consecutive localhost dnscrypt-proxy listeners, 1 per CoreDNS Tor path";
+    };
   };
 }
