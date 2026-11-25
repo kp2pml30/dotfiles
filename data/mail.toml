@@ -25,13 +25,18 @@ aliases = []
 [accounts.violet]
 aliases = ["secretary"]
 
+# Nobody logs in or sends as it; readers see its INBOX under shared.security.
+[accounts.security]
+aliases = []
+inbox-only = true
+readers = ["kp2pml30"]
+
 # Role addresses: RFC 2142, RFC 5321 and the ones CAs use for domain
 # validation. Never hand them out to anyone else.
 [reserved]
 names = [
     "postmaster",
     "abuse",
-    "security",
     "hostmaster",
     "webmaster",
     "admin",

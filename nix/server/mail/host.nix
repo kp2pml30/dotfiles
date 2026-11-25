@@ -24,6 +24,14 @@ let
 
   localParts =
     lib.attrNames accounts ++ lib.concatMap (a: a.aliases) (lib.attrValues accounts) ++ reserved.names;
+
+  inboxOnly = acc: acc.inbox-only or false;
+  readers = acc: acc.readers or [ ];
+  sep = config.mailserver.hierarchySeparator;
+  storage = config.mailserver.storage.path;
+  # Dovecot right names; `doveadm acl` does not take IMAP letters
+  ownerRights = "lookup read write write-seen write-deleted insert post expunge create delete admin";
+  readerRights = "lookup read write write-seen write-deleted expunge";
 in
 {
   assertions = [
@@ -43,6 +51,12 @@ in
       assertion = lib.all (n: lib.elem n localParts) internal;
       message = "mail: internal names an address that is not served";
     }
+    {
+      assertion = lib.all (n: lib.all (r: r != n && accounts ? ${r}) (readers accounts.${n})) (
+        lib.attrNames accounts
+      );
+      message = "mail: readers must be other accounts";
+    }
   ];
 
   mailserver = {
@@ -56,10 +70,26 @@ in
 
     accounts = lib.mapAttrs' (
       name: acc:
-      lib.nameValuePair (address name) {
-        hashedPasswordFile = "${secrets}/${name}.hash";
-        aliases = map address (acc.aliases ++ lib.optionals (name == reserved.owner) reserved.names);
-      }
+      lib.nameValuePair (address name) (
+        {
+          aliases = map address (acc.aliases ++ lib.optionals (name == reserved.owner) reserved.names);
+        }
+        // (
+          if inboxOnly acc then
+            {
+              # Never verifies, so neither IMAP nor submission accepts this account;
+              # the hooks master login still does
+              hashedPassword = "!";
+              # Canceling the implicit keep skips the global after script that files spam into Junk
+              sieveScript = ''
+                require "fileinto";
+                fileinto "INBOX";
+              '';
+            }
+          else
+            { hashedPasswordFile = "${secrets}/${name}.hash"; }
+        )
+      )
     ) accounts;
 
     # Applies on port 25 only; submissions has its own restrictions
@@ -152,19 +182,88 @@ in
     after = [ "mail-keys.service" ];
   };
 
-  # `<account>*hooks` logs into any account with the hooks service's own password,
-  # over IMAP from this host only: SASL for submission and ManageSieve share this auth
-  services.dovecot2.settings = lib.mkIf hooks {
-    auth_master_user_separator = "*";
-    "protocol imap"."passdb master" = {
-      driver = "passwd-file";
-      passwd_file_path = "${keys}/hooks-master.passwd";
-      master = true;
-      # Only for accounts the next passdb knows
-      result_success = "continue";
-      fields.allow_nets = "127.0.0.1/32 ::1/128";
+  services.dovecot2.settings = lib.mkMerge [
+    {
+      # Every protocol, or LMTP and ManageSieve scripts could write into others' mailboxes via `shared.`
+      mail_plugins.acl = true;
+      "protocol imap".mail_plugins.imap_acl = true;
+      acl_driver = "vfile";
+      # Master logins act as the account, not as the master user
+      acl_user = "%{user}";
+      # Only `doveadm acl` and SETACL fill it; mail-shares rebuilds it from data/mail.toml
+      acl_sharing_map."dict file".path = "${storage}/shared-mailboxes.db";
+      "namespace shared" = {
+        type = "shared";
+        separator = sep;
+        # The domain's dots would split a full address into hierarchy levels
+        prefix = "shared${sep}$username${sep}";
+        # Matches the userdb home, without looking it up
+        mail_path = "${storage}/%{owner_domain}/%{owner_username}/mail";
+        mail_index_private_path = "~/shared/%{owner_username}";
+        subscriptions = false;
+        list = "children";
+      };
+    }
+    # `<account>*hooks` logs into any account with the hooks service's own password,
+    # over IMAP from this host only: SASL for submission and ManageSieve share this auth
+    (lib.mkIf hooks {
+      auth_master_user_separator = "*";
+      "protocol imap"."passdb master" = {
+        driver = "passwd-file";
+        passwd_file_path = "${keys}/hooks-master.passwd";
+        master = true;
+        # Only for accounts the next passdb knows
+        result_success = "continue";
+        fields.allow_nets = "127.0.0.1/32 ::1/128";
+      };
+    })
+  ];
+
+  # Every account is visited so readers dropped from data/mail.toml lose access
+  systemd.services.mail-shares = {
+    description = "Share INBOXes with the readers data/mail.toml lists";
+    wantedBy = [ "multi-user.target" ];
+    requires = [ "dovecot.service" ];
+    after = [ "dovecot.service" ];
+    path = [ config.services.dovecot2.package ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
     };
+    script = ''
+      set -o pipefail
+    ''
+    + lib.concatStrings (
+      lib.mapAttrsToList (
+        name: acc:
+        let
+          owner = lib.escapeShellArg (address name);
+          mailbox = lib.escapeShellArg "shared${sep}${name}${sep}INBOX";
+          keep = map (r: "user=${address r}") (readers acc);
+        in
+        # Once a dovecot-acl file exists, the owner's implicit full rights are gone
+        lib.optionalString (readers acc != [ ]) ''
+          doveadm acl set -u ${owner} INBOX owner ${ownerRights}
+        ''
+        + lib.concatMapStrings (r: ''
+          doveadm acl set -u ${owner} INBOX ${lib.escapeShellArg "user=${address r}"} ${readerRights}
+          doveadm mailbox subscribe -u ${lib.escapeShellArg (address r)} ${mailbox}
+        '') (readers acc)
+        + ''
+          doveadm -f tab -h acl get -u ${owner} INBOX | cut -f1 | while read -r id; do
+            case "$id" in
+              ${lib.concatMapStringsSep "|" lib.escapeShellArg (keep ++ [ "owner" ])}) ;;
+              user=*)
+                doveadm acl delete -u ${owner} INBOX "$id"
+                doveadm mailbox unsubscribe -u "''${id#user=}" ${mailbox} || true
+                ;;
+            esac
+          done
+        ''
+      ) accounts
+    );
   };
+
   # The HTTP-01 challenge arrives over the tunnel
   systemd.services."acme-order-renew-${common.fqdn}" = {
     wants = [ "tunnel-keys.service" ];
