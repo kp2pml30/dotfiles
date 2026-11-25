@@ -69,6 +69,12 @@ vim.api.nvim_create_autocmd("UIEnter", {
 vim.cmd.colorscheme("tokyonight-night")
 require("feline").setup()
 require("nvim-autopairs").setup()
+require("review").setup()
+vim.keymap.set("n", "<Space>rr", "<Cmd>Review<CR>")
+vim.keymap.set({ "n", "x" }, "<Space>rn", ":Review note<CR>")
+vim.keymap.set("n", "<Space>re", "<Cmd>Review edit<CR>")
+vim.keymap.set("n", "<Space>rd", "<Cmd>Review delete<CR>")
+vim.keymap.set("n", "<Space>rx", "<Cmd>Review export<CR>")
 
 vim.api.nvim_create_autocmd("FileType", {
 	callback = function(ev)

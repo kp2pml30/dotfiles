@@ -1,0 +1,178 @@
+*review.txt*                  Dependency-Free Multi-Repository Code Review
+
+COMMANDS                                                        *:Review*
+
+:Review [path]          Open working tree versus HEAD in a new tab
+:Review rev             Working tree versus rev (not its merge base)
+:Review A..B            Compare A and B
+:Review A...B           Compare merge-base(A,B) and B
+:[range]Review note     Comment on the current file, including outside the tab
+:Review edit            Edit the comment at the cursor
+:Review delete          Delete the comment at the cursor
+:Review list            Populate/open quickfix with comments
+:Review export [format] Deliver to configured sinks
+:Review preview [format] Preview without delivering
+:Review close           Export, archive, clear, close the review tab
+:Review clear           Archive and clear comments and reviewed marks
+:Review help            Show bindings for the current review mode
+
+Inside a repository the root is the outermost superproject. Outside one, the
+root is the supplied directory/cwd. Independent repositories and submodules
+share one session. Revisions apply independently to independent repositories;
+unresolvable revisions are skipped with warnings. Submodules derive their
+base/target commits from their parent's gitlinks, never from the root's rev
+name. Missing objects/changed uninitialized modules produce file-level entries;
+unchanged uninitialized modules are skipped silently. Broken repositories do not
+prevent other repositories from being reviewed.
+Worktree means staged + unstaged + non-ignored untracked files versus the base.
+No checkout, index modification, or submodule initialization is performed.
+Independent repositories and sibling submodules at every nesting level are
+collected concurrently. File contents load only when opened or needed for
+comments/reviewed hashes; immutable blobs are cached.
+Reopen :Review to rediscover changed file lists. Discovery skip names apply only
+to descendants, never to the explicitly selected workspace root.
+
+KEYS                                                      *review-keys*
+
+i               Line comment (visual mode: range comment)
+F               File comment; also supported on binary/gitlink entries
+e / d           Edit / delete comment
+]n / [n         Next / previous comment
+<Tab>/<S-Tab>   Next / previous unreviewed file
+]f / [f         Next / previous file
+r               Toggle reviewed for the exact contents of both sides
+c               Quickfix comments
+C               Export and preview
+q               Export, archive, clear, close (no export/archive when empty)
+R               Toggle readonly/edit mode
+?               This help
+
+Readonly mode is the default: both panes have single-key review mappings, and
+the real worktree buffer is temporarily nomodifiable. R enables edit mode:
+the real right pane becomes modifiable and regains normal editing keys
+(i, dd, cw, etc.). Review actions there use these mappings instead:
+
+<localleader>cc  Comment (visual range supported)
+<localleader>cn  Note
+<localleader>cs  Suggestion
+<localleader>ci  Issue
+<localleader>cp  Praise
+<localleader>cf  File comment
+<localleader>cr  Toggle reviewed
+<localleader>cd  Delete comment
+<localleader>ce  Edit comment
+<localleader>cR  Return to readonly mode
+<localleader>c]  Next unreviewed file
+<localleader>c[  Previous unreviewed file
+<localleader>c?  Show current-mode help
+
+Edit mode preserves native R, <Tab>/<C-i>, <S-Tab>, and ? on the real pane;
+]n/[n and ]f/[f still navigate comments and files. Panel/historical panes keep
+the readonly controls; their ? key also shows the current mode's bindings.
+Prior buffer mappings and the modifiable value captured on entry are restored
+when leaving/closing the review; rebinding never replaces that saved value.
+The panel filetype is review, so FileType review hooks can configure it.
+Left/historical panes remain readonly scratch buffers. Files follow the panel's
+repo/path order; comments follow that file order, then line. Old-side comments
+are exported with ~ before the line number.
+
+Popup: <C-s> submits in insert/normal mode, <CR> submits in normal mode,
+q/<Esc> cancels in normal mode, <Tab> cycles comment types.
+
+CONFIGURATION                                             *review-setup*
+>
+ require("review").setup({
+   readonly = true,
+   edit_keys = { add = "<localleader>cc", add_note = "<localleader>cn",
+     add_suggestion = "<localleader>cs", add_issue = "<localleader>ci",
+     add_praise = "<localleader>cp", file = "<localleader>cf",
+     reviewed = "<localleader>cr", delete = "<localleader>cd",
+     edit = "<localleader>ce", toggle_readonly = "<localleader>cR",
+     next_unreviewed = "<localleader>c]", prev_unreviewed = "<localleader>c[",
+     help = "<localleader>c?" },
+   discovery = {
+     max_depth = 3,
+     skip = { ".git", "node_modules", ".cache", ".direnv", "target" },
+   },
+   keys = { add = "i", file = "F", edit = "e", delete = "d",
+     next_comment = "]n", prev_comment = "[n",
+     next_unreviewed = "<Tab>", prev_unreviewed = "<S-Tab>",
+     next_file = "]f", prev_file = "[f", reviewed = "r", list = "c",
+     export = "C", close = "q", toggle_readonly = "R", help = "?",
+     popup_submit = "<C-s>", popup_cancel = "q", popup_cycle = "<Tab>" },
+   comment_types = {
+     note = { name = "Note", sign = "●", hl = "DiagnosticInfo" },
+     suggestion = { name = "Suggestion", sign = "◆", hl = "DiagnosticHint" },
+     issue = { name = "Issue", sign = "!", hl = "DiagnosticError" },
+     praise = { name = "Praise", sign = "✓", hl = "DiagnosticOk" },
+   },
+   export = {
+     default = "markdown", header = "# Code Review", context = 3,
+     formats = { custom = function(review) return vim.json.encode(review) end },
+     sinks = { function(text, format, review)
+       vim.fn.writefile(vim.split(text, "\n"), "/tmp/review." .. format)
+     end },
+   },
+ })
+<
+Set any key to false to disable it. Formatters receive a plain snapshot and must
+return a string. Built-in markdown/json can be overridden. Sinks run in order;
+an error aborts export (close must not clear undelivered comments). Omit sinks
+for clipboard (+, falling back to unnamed register without a provider); {} means
+no delivery. context=0 disables code excerpts. Functions are not serialized.
+
+STORAGE                                                   *review-storage*
+
+stdpath("data")/review/<sanitized-root>-<root-hash>.json, atomically replaced.
+Comments/reviewed marks persist across sessions. close with comments, or clear,
+moves the store into archive/; archives older than 30 days are pruned on archival.
+An empty close does not export or archive. Comments retain their original
+base/target; stale compares anchored content, not the review's revision labels.
+Worktree target is the literal "worktree"; worktree notes remain fresh in a
+revision review unless their anchored code changes. Extmarks track worktree
+line/range positions; writes occur only when positions/data change. Historical
+panes never move worktree anchors. Stale comments keep tracking edits and omit
+unrelated code context; staleness only affects display/export. File comments
+are not content-anchored and remain fresh while the file exists (including an
+unsaved modified buffer).
+Storage is single-writer: do not review the same root in multiple Neovim
+processes concurrently (atomic writes do not merge concurrent sessions).
+
+JSON VERSION 1                                            *review-json*
+
+The JSON formatter and custom formatters/sinks receive the same snapshot:
+>
+ {
+   "version": 1,
+   "root": "/absolute/session/root",
+   "repos": [{"path": ".", "base": "<sha>", "target": "worktree"}],
+   "comments": [{
+     "id": "<opaque-string>", "repo": ".", "path": "src/a.lua",
+     "root_path": "src/a.lua", "side": "old", "line": 10, "end_line": 14,
+     "type": "issue", "body": "Explain the problem",
+     "created": "2026-01-01T00:00:00Z",
+     "base": "<sha>", "target": "worktree", "stale": false,
+     "context": {"start_line": 7, "language": "lua", "lines": ["..."]}
+   }]
+ }
+<
+Paths use / separators. repo and repos[].path are root-relative, with "." for
+the root repository. path is repository-relative; root_path is session-root-
+relative. repos[].parent, when present, is the parent repository's path.
+base/target are resolved object IDs, or "worktree" for target; absent/empty
+sides use the empty-tree ID. Missing revision metadata may be absent.
+side is "old" or "new". Lines are 1-based inclusive; line=end_line=0 means a
+file-level comment (including submodule gitlinks). IDs are opaque, types are
+configurable strings, body is Markdown. created is UTC RFC3339. Optional
+anchor_hash is SHA256 of selected code lines. File comments omit it, ignore any
+legacy hash, and only check file existence. For line/range comments, stale is
+true when anchored content differs or is unavailable, not merely because the
+review revisions changed. Legacy line records without a hash use side-specific
+revision metadata as a fallback.
+context is optional, contains the selected side's code, and is omitted when
+disabled, unavailable, or file-level. Comments sort by repo/path/line/side/id.
+Consumers should ignore unknown fields; incompatible changes increment version.
+Private storage adds reviewed hashes; exports exclude runtime buffers/windows,
+absolute per-repo directories, and review marks. No GitHub delivery is built in.
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

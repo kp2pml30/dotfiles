@@ -30,6 +30,11 @@ in
     plugins = with pkgs.vimPlugins; [
       nvim-treesitter.withAllGrammars
       nvim-autopairs
+      (pkgs.vimUtils.buildVimPlugin {
+        pname = "review";
+        version = "0";
+        src = rootPath + "/home/.config/nvim/review.nvim";
+      })
       nvim-lspconfig
       nerdtree
       tokyonight-nvim

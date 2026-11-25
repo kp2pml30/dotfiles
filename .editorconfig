@@ -19,3 +19,7 @@ indent_size = 2
 [*.{toml,rs,zig}]
 indent_style = space
 indent_size = 4
+
+# Vim help aligns columns, its indentation is free-form
+[**/doc/*.txt]
+indent_style = unset
