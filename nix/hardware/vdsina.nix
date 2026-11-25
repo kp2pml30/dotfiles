@@ -65,12 +65,8 @@
       address = "fe80::1";
       interface = "ens3";
     };
-    # Its own CoreDNS first; glibc reads only 3
-    nameservers = [
-      "127.0.0.1"
-      "1.1.1.1"
-      "9.9.9.9"
-    ];
+    # CoreDNS falls back to Cloudflare over TLS itself; glibc would retry a SERVFAIL in plaintext
+    nameservers = [ "127.0.0.1" ];
   };
 
   nix.settings.trusted-users = [

@@ -52,6 +52,8 @@ lib.mkMerge [
       "1.1.1.1#one.one.one.one"
       "9.9.9.9#dns.quad9.net"
     ];
+    # CoreDNS takes DoT too; opportunistic, since its certificate names no tunnel address
+    services.resolved.settings.Resolve.DNSOverTLS = "opportunistic";
 
     systemd.network.netdevs."50-${iface}" = {
       netdevConfig = {
