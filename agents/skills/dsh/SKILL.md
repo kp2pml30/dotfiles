@@ -42,7 +42,7 @@ echo "exit=$?"; jq -r 'select(.type=="final").text' "$L.jsonl"
 	- `workspace-write` — the default; writes inside the workdir only. Network and processes are not sandboxed
 	- `danger-full-access` — implementation per user preference; no sandbox, approval `never`
 3. **Approvals:** there is no channel; anything needing approval is denied, never auto-approved
-4. **Model:** default `openai-codex` / `gpt-6-astra`, effort `high` (`codexPatch` in `nix/personal/agent/dsh.nix`).
+4. **Model:** default `openai-codex` / `gpt-6.2-astra`, effort `high` (`codexPatch` in `nix/personal/agent/dsh.nix`).
 	Override for a quick task, with `--patch` before any other option:
 
 	```bash
@@ -141,12 +141,12 @@ Set both on every new session, before the first prompt. Switching saves them as 
 row also outranks the Nix default permanently.
 
 ```bash
-jq -n --arg s "$SID" '{sessionId:$s,configId:"model",value:"openai-codex::gpt-6-astra"}' | call 3 session/set_config_option; res 3
+jq -n --arg s "$SID" '{sessionId:$s,configId:"model",value:"openai-codex::gpt-6.2-astra"}' | call 3 session/set_config_option; res 3
 jq -n --arg s "$SID" '{sessionId:$s,modeId:"read-only"}' | call 4 session/set_mode; res 4
 ```
 
-- **Models:** default `openai-codex::gpt-6-astra`; also `gpt-6-luna`, `gpt-6-sol`, `gpt-6.1-sol`, `gpt-5.6-luna`,
-	`gpt-5.6-terra`, `gpt-5.6-sol`. The live list is the `model` entry of `configOptions` in the `session/new` result
+- **Models:** default `openai-codex::gpt-6.2-astra`; also `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6-astra`,
+	`gpt-6-sol`, `gpt-6-luna`, `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna`. The live list is the `model` entry of `configOptions` in the `session/new` result
 - **Effort:** default `high`; `configId:"effort"`, listed the same way
 - **Modes:** `read-only`, `workspace-write`, `danger-full-access`; `DSH_PERMISSION_MODE` only sets the server's start
 	value for new sessions

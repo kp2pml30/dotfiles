@@ -52,7 +52,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname version src;
     pnpm = pnpm_10;
     fetcherVersion = 4;
-    hash = "sha256-1yOJvoiihwPkz4cWI3bFScUkA+2qZAVRImvcmTmYc0Q=";
+    hash = "sha256-7ssk7bZ/gcDjVmCmSpEalaMk1gLgko7NcvMorjsZpBI=";
   };
 
   # also what patchShebangs picks up
