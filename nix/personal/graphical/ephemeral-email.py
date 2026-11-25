@@ -11,7 +11,7 @@ AUTH_METHODS = {'password-cleartext': 3, 'password-encrypted': 4}
 
 def parse_args():
 	parser = argparse.ArgumentParser(
-		prog='email',
+		prog='ephemeral-email',
 		description='Run Thunderbird with a throwaway profile that only ever lives in RAM.',
 	)
 	parser.add_argument(
@@ -144,7 +144,7 @@ def main():
 		cmd = [
 			os.environ['EMAIL_SYSTEMD_INHIBIT'],
 			'--what=sleep',
-			'--who=email',
+			'--who=ephemeral-email',
 			'--why=RAM-only mail profile must not reach a hibernation image',
 			'--mode=block',
 			os.environ['EMAIL_SYSTEMD_RUN'],
@@ -162,7 +162,7 @@ def main():
 
 	if not args.swap and cgroup_swap_max() != '0':
 		sys.exit(
-			'email: could not forbid swap for this session; refusing to start (--swap overrides)'
+			'ephemeral-email: could not forbid swap for this session; refusing to start (--swap overrides)'
 		)
 
 	resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
