@@ -554,7 +554,11 @@
               ruff-format.enable = true;
               taplo.enable = true;
               stylua.enable = true;
-              editorconfig-checker.enable = true;
+              editorconfig-checker = {
+                enable = true;
+                # formatters above own these
+                excludes = [ "\\.(nix|pyi?|toml|lua)$" ];
+              };
             };
           };
         }

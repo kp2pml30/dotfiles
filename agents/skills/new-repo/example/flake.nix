@@ -93,6 +93,11 @@
                 enable = true;
                 # the built-in default matches every file, binaries included
                 types = [ "text" ];
+                # formatters below own these; keep in sync with the enabled ones
+                excludes = [
+                  "\\.(nix|toml|lua|pyi?|c|cc|cpp|cxx|h|hh|hpp|hxx|m|mm|cs|rs|yamd)$"
+                  "\\.(css|scss|less|jsx?|mjs|cjs|tsx?|mts|cts|vue|json|jsonc|md|markdown|ya?ml|graphql)$"
+                ];
               };
 
               # Rejects non-ASCII punctuation with an obvious ASCII swap; widen
