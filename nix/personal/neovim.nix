@@ -44,7 +44,7 @@ in
         src = rootPath + "/home/.config/nvim/review.nvim";
       })
       nvim-lspconfig
-      nerdtree
+      nvim-tree-lua
       tokyonight-nvim
       ((fromGitHub "a4bef5b4fc1f064f2f673172252028eae18191c9" "romgrk/barbar.nvim").overrideAttrs (
         old:

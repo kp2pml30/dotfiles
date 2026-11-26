@@ -1,3 +1,5 @@
+vim.g.loaded_netrw = 1
+vim.g.loaded_netrwPlugin = 1
 vim.o.termguicolors = true
 vim.o.wrap = false
 vim.o.number = true
@@ -10,6 +12,19 @@ vim.o.expandtab = false
 vim.opt.clipboard:append("unnamedplus")
 vim.o.guifont = "FiraCode Nerd Font"
 vim.o.completeopt = "menuone,noselect,popup"
+vim.o.wildmode = "noselect:lastused,full"
+vim.o.wildoptions = "pum,fuzzy"
+vim.api.nvim_create_autocmd("CmdlineChanged", {
+	pattern = ":",
+	callback = function()
+		vim.fn.wildtrigger()
+	end,
+})
+for _, k in ipairs { "<Up>", "<Down>" } do
+	vim.keymap.set("c", k, function()
+		return vim.fn.wildmenumode() == 1 and "<C-e>" .. k or k
+	end, { expr = true })
+end
 
 vim.keymap.set("n", "<F2>", "<Cmd>w<CR>")
 vim.keymap.set("i", "<F2>", "<Cmd>w<CR>")
@@ -31,14 +46,42 @@ vim.keymap.set("n", "<C-Right>", "<Cmd>BufferNext<CR>")
 vim.keymap.set("n", "<C-Left>", "<Cmd>BufferPrevious<CR>")
 vim.keymap.set("n", "<C-q>", "<Cmd>BufferClose<CR>")
 
-vim.keymap.set("", "<F3>", "<Cmd>NERDTreeToggle<CR>")
+require("nvim-tree").setup {
+	sync_root_with_cwd = true,
+	update_focused_file = { enable = true },
+	renderer = { group_empty = true },
+}
+vim.keymap.set("", "<F3>", "<Cmd>NvimTreeFindFileToggle<CR>")
 vim.api.nvim_create_autocmd("BufEnter", {
+	nested = true,
 	callback = function()
-		if vim.fn.winnr("$") == 1 and vim.b.NERDTree ~= nil and vim.fn.eval("b:NERDTree.isTabTree()") == 1 then
+		if vim.fn.winnr("$") == 1 and vim.bo.filetype == "NvimTree" then
 			vim.cmd.quit()
 		end
 	end,
 })
+
+-- in the tree, the node under the cursor; elsewhere, the current buffer
+local function copy_path(modifier)
+	local path = vim.api.nvim_buf_get_name(0)
+	if vim.bo.filetype == "NvimTree" then
+		local node = require("nvim-tree.api").tree.get_node_under_cursor()
+		path = node and node.absolute_path or ""
+	end
+	if path == "" then
+		vim.notify("No file path here", vim.log.levels.WARN)
+		return
+	end
+	path = vim.fn.fnamemodify(path, modifier)
+	vim.fn.setreg("+", path)
+	vim.notify("Copied " .. path)
+end
+vim.api.nvim_create_user_command("CopyRelPath", function()
+	copy_path(":.")
+end, { desc = "Copy path relative to cwd" })
+vim.api.nvim_create_user_command("CopyAbsPath", function()
+	copy_path(":p")
+end, { desc = "Copy absolute path" })
 
 vim.api.nvim_create_autocmd("BufRead", { command = "DetectIndent" })
 
