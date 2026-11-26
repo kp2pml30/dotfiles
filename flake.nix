@@ -113,6 +113,14 @@
       inputs.nocargo.follows = "nocargo";
       inputs.registry-crates-io.follows = "registry-crates-io";
     };
+
+    # Agent accounts and prompts; same forgejo ssh key requirement as ya-coder
+    dotfiles-private = {
+      url = "git+ssh://forgejo@git.kp2pml30.moe/kp2pml30/dotfiles-private.git";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.systems.follows = "systems";
+      inputs.git-hooks.follows = "git-hooks";
+    };
   };
 
   outputs =
@@ -477,7 +485,7 @@
 
             inputs.simple-nixos-mailserver.nixosModules.default
             ./nix/server/mail/host.nix
-            ./nix/server/ya-coder.nix
+            inputs.dotfiles-private.nixosModules.ya-coder
 
             ./nix/vm
 

@@ -15,7 +15,7 @@ let
   user = "hooks";
   credentials = "/run/credentials/hooks.service";
   # Mail routed to the secretary goes to the ya-coder harness when it runs here
-  handoff = config.users.groups ? ya-coder;
+  yaCoder = config.kp2pml30.ya-coder or null;
 
   # The classifier runs once its DeepInfra key is in the flake and encrypted to this host
   llmKey = "keys/deepinfra-mail";
@@ -89,12 +89,8 @@ let
         login = "kp2pml30@${domain}*hooks";
         password_file = "${credentials}/master";
       }
-      // lib.optionalAttrs handoff {
-        handoff = {
-          socket = "/run/ya-coder/harness.sock";
-          account = "mailer";
-          to = "coder";
-        };
+      // lib.optionalAttrs (yaCoder != null) {
+        handoff = yaCoder.mailHandoff;
       };
     }
   );
@@ -130,7 +126,7 @@ lib.mkMerge [
       serviceConfig = {
         User = user;
         Group = user;
-        SupplementaryGroups = lib.optional handoff "ya-coder";
+        SupplementaryGroups = lib.optional (yaCoder != null) yaCoder.socketGroup;
         ExecStart = lib.escapeShellArgs [
           (lib.getExe kp2pml30-moe-backend.packages.${system}.kp2pml30-moe-hooks)
           "--config"

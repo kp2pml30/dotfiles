@@ -79,6 +79,32 @@
         "type": "github"
       }
     },
+    "dotfiles-private": {
+      "inputs": {
+        "git-hooks": [
+          "git-hooks"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "systems": [
+          "systems"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795704883,
+        "narHash": "sha256-1Vx0tYOK/yH49KDe6Rf3kr+7Htfi5hHYqcIFVshmLG0=",
+        "ref": "refs/heads/main",
+        "rev": "5c86fe90acf3c97561d99d43ec121ddadd0862a6",
+        "revCount": 4,
+        "type": "git",
+        "url": "ssh://forgejo@git.kp2pml30.moe/kp2pml30/dotfiles-private.git"
+      },
+      "original": {
+        "type": "git",
+        "url": "ssh://forgejo@git.kp2pml30.moe/kp2pml30/dotfiles-private.git"
+      }
+    },
     "flake-compat": {
       "flake": false,
       "locked": {
@@ -410,6 +436,7 @@
         "agent-skills": "agent-skills",
         "claude-code": "claude-code",
         "code-flake": "code-flake",
+        "dotfiles-private": "dotfiles-private",
         "flake-utils": "flake-utils",
         "gh-stack": "gh-stack",
         "git-hooks": "git-hooks",
