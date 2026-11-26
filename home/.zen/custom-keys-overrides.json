@@ -1,0 +1,7 @@
+{
+  "key_quitApplication": {},
+  "key_closeWindow": {},
+  "zen-new-unsynced-window": {},
+  "key_close": { "modifiers": "accel", "key": "Q" },
+  "key_privatebrowsing": { "modifiers": "accel,shift", "key": "N" }
+}

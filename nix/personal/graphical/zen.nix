@@ -9,18 +9,19 @@
 let
   cfg = config.kp2pml30;
 
-  shortcutOverrides = rootPath + "/home/.zen/keyboard-shortcut-overrides.json";
-  spliceProgram = rootPath + "/home/.zen/splice-keyboard-shortcuts.jq";
+  keyOverrides = rootPath + "/home/.zen/custom-keys-overrides.json";
 
-  # zen owns zen-keyboard-shortcuts.json: it rewrites the whole list on startup, on
-  # migrations and on every UI edit, so the overrides are spliced in on activation
-  # rather than symlinked. Everything zen wrote that we do not override is left alone.
-  spliceShortcuts = pkgs.writeShellScript "zen-splice-keyboard-shortcuts" ''
+  # customKeys.json is about:keyboard's store, rewritten by zen on every UI edit, so
+  # overrides are merged in on activation; `{}` clears a key. A running zen keeps its
+  # in-memory copy and drops the merge on its next save, so restart zen after a switch
+  mergeCustomKeys = pkgs.writeShellScript "zen-merge-custom-keys" ''
     set -eu
-    file="$HOME/.zen/default/zen-keyboard-shortcuts.json"
-    [ -f "$file" ] || exit 0
+    dir="$HOME/.zen/default"
+    file="$dir/customKeys.json"
+    mkdir -p "$dir"
+    [ -s "$file" ] || echo '{}' > "$file"
     trap 'rm -f "$file.tmp"' EXIT
-    ${pkgs.jq}/bin/jq --slurpfile ov ${shortcutOverrides} -f ${spliceProgram} "$file" > "$file.tmp"
+    ${pkgs.jq}/bin/jq -c --slurpfile ov ${keyOverrides} '. + $ov[0]' "$file" > "$file.tmp"
     mv "$file.tmp" "$file"
   '';
 in
@@ -62,8 +63,8 @@ lib.mkIf cfg.xserver {
           ]
       );
 
-      home.activation.zenKeyboardShortcuts = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-        run ${spliceShortcuts}
+      home.activation.zenCustomKeys = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+        run ${mergeCustomKeys}
       '';
     };
 }
