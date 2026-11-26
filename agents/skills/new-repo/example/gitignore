@@ -2,6 +2,8 @@
 .vscode/
 .idea/
 .godot/
+[._]*.sw[a-p]
+[._]sw[a-p]
 
 # apple
 .DS_Store

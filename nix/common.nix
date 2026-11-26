@@ -204,6 +204,8 @@ in
           init.defaultBranch = "main";
           core.excludesFile = pkgs.writeText "gitignore-global" ''
             .local
+            [._]*.sw[a-p]
+            [._]sw[a-p]
           '';
         };
       };
