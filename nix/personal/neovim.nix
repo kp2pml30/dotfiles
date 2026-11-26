@@ -27,9 +27,17 @@ in
     withRuby = true;
     withPython3 = true;
 
+    extraPackages = with pkgs; [
+      fzf
+      ripgrep
+      fd
+    ];
+
     plugins = with pkgs.vimPlugins; [
       nvim-treesitter.withAllGrammars
       nvim-autopairs
+      which-key-nvim
+      fzf-lua
       (pkgs.vimUtils.buildVimPlugin {
         pname = "review";
         version = "0";

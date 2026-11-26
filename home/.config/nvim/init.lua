@@ -23,8 +23,8 @@ vim.keymap.set("x", ">", ">gv")
 vim.keymap.set("x", "<", "<gv")
 
 for i = 1, 9 do
-	vim.keymap.set("n", "<Space>" .. i, i .. "<C-w><C-w>")
-	vim.keymap.set("n", "<Leader>" .. i, "<Cmd>BufferGoto " .. i .. "<CR>")
+	vim.keymap.set("n", "<Space>" .. i, i .. "<C-w><C-w>", { desc = "Window " .. i })
+	vim.keymap.set("n", "<Leader>" .. i, "<Cmd>BufferGoto " .. i .. "<CR>", { desc = "Buffer " .. i })
 end
 
 vim.keymap.set("n", "<C-Right>", "<Cmd>BufferNext<CR>")
@@ -70,11 +70,35 @@ vim.cmd.colorscheme("tokyonight-night")
 require("feline").setup()
 require("nvim-autopairs").setup()
 require("review").setup()
-vim.keymap.set("n", "<Space>rr", "<Cmd>Review<CR>")
-vim.keymap.set({ "n", "x" }, "<Space>rn", ":Review note<CR>")
-vim.keymap.set("n", "<Space>re", "<Cmd>Review edit<CR>")
-vim.keymap.set("n", "<Space>rd", "<Cmd>Review delete<CR>")
-vim.keymap.set("n", "<Space>rx", "<Cmd>Review export<CR>")
+vim.keymap.set("n", "<Space>rr", "<Cmd>Review<CR>", { desc = "Open" })
+vim.keymap.set({ "n", "x" }, "<Space>rn", ":Review note<CR>", { desc = "Note" })
+vim.keymap.set("n", "<Space>re", "<Cmd>Review edit<CR>", { desc = "Edit note" })
+vim.keymap.set("n", "<Space>rd", "<Cmd>Review delete<CR>", { desc = "Delete note" })
+vim.keymap.set("n", "<Space>rx", "<Cmd>Review export<CR>", { desc = "Export" })
+
+local fzf = require("fzf-lua")
+fzf.setup()
+vim.keymap.set("n", "<Space>ff", fzf.files, { desc = "Files" })
+vim.keymap.set("n", "<Space>fg", fzf.live_grep, { desc = "Live grep" })
+vim.keymap.set({ "n", "x" }, "<Space>fw", function()
+	if vim.fn.mode() == "n" then
+		fzf.grep_cword()
+	else
+		fzf.grep_visual()
+	end
+end, { desc = "Grep word / selection" })
+vim.keymap.set("n", "<Space>fb", fzf.buffers, { desc = "Buffers" })
+vim.keymap.set("n", "<Space>fh", fzf.helptags, { desc = "Help" })
+vim.keymap.set("n", "<Space>fk", fzf.keymaps, { desc = "Keymaps" })
+vim.keymap.set("n", "<Space>fr", fzf.resume, { desc = "Resume" })
+
+local wk = require("which-key")
+wk.setup { preset = "classic" }
+wk.add {
+	{ "<Space>r", group = "Review", mode = { "n", "x" } },
+	{ "<Space>l", group = "LSP" },
+	{ "<Space>f", group = "Find", mode = { "n", "x" } },
+}
 
 vim.api.nvim_create_autocmd("FileType", {
 	callback = function(ev)
@@ -111,6 +135,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
 		map("<Space>lt", vim.lsp.buf.type_definition, "Type definition")
 		map("<Space>li", vim.lsp.buf.implementation, "Implementation")
 		map("<Space>lr", vim.lsp.buf.references, "References")
+		map("<Space>ls", fzf.lsp_document_symbols, "Document symbols")
 	end,
 })
 
