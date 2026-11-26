@@ -50,6 +50,7 @@ in
       fd
       yj
       yq
+      inputs.ya-coder.packages.${pkgs.stdenv.hostPlatform.system}.default
     ];
 
     home-manager.users.${cfg.username} =

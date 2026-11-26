@@ -345,6 +345,33 @@
         "type": "github"
       }
     },
+    "nocargo": {
+      "inputs": {
+        "git-hooks": [
+          "git-hooks"
+        ],
+        "nixpkgs": [
+          "nixpkgs"
+        ],
+        "registry-crates-io": [
+          "registry-crates-io"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795672234,
+        "narHash": "sha256-zgii+CjpiMGs4a1CSGrlsO0HfbM7ejS7d+qbIHOiCZ8=",
+        "owner": "kp2pml30",
+        "repo": "nocargo",
+        "rev": "70c8d9cfaf80b60ee48f64ae1fba6af7215890aa",
+        "type": "github"
+      },
+      "original": {
+        "owner": "kp2pml30",
+        "ref": "dev",
+        "repo": "nocargo",
+        "type": "github"
+      }
+    },
     "nora": {
       "flake": false,
       "locked": {
@@ -359,6 +386,22 @@
         "owner": "getnora-io",
         "ref": "v1.4.4",
         "repo": "nora",
+        "type": "github"
+      }
+    },
+    "registry-crates-io": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795674030,
+        "narHash": "sha256-2WtWmk84wMeBV30dnkNmp1eoLB6Wc3qzRfgWtPyvNdo=",
+        "owner": "rust-lang",
+        "repo": "crates.io-index",
+        "rev": "acf2ebcf77303de71e597753aa13eb85f8664f9a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "rust-lang",
+        "repo": "crates.io-index",
         "type": "github"
       }
     },
@@ -377,7 +420,9 @@
         "microvm": "microvm",
         "nixos-generators": "nixos-generators",
         "nixpkgs": "nixpkgs",
+        "nocargo": "nocargo",
         "nora": "nora",
+        "registry-crates-io": "registry-crates-io",
         "rust-overlay": "rust-overlay",
         "simple-nixos-mailserver": "simple-nixos-mailserver",
         "systems": "systems",

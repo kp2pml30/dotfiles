@@ -12,6 +12,16 @@
       url = "github:oxalica/rust-overlay/stable";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    registry-crates-io = {
+      url = "github:rust-lang/crates.io-index";
+      flake = false;
+    };
+    nocargo = {
+      url = "github:kp2pml30/nocargo/dev";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.git-hooks.follows = "git-hooks";
+      inputs.registry-crates-io.follows = "registry-crates-io";
+    };
 
     home-manager = {
       url = "github:nix-community/home-manager/master";
@@ -35,6 +45,8 @@
       inputs.flake-utils.follows = "flake-utils";
       inputs.systems.follows = "systems";
       inputs.git-hooks.follows = "git-hooks";
+      inputs.nocargo.follows = "nocargo";
+      inputs.registry-crates-io.follows = "registry-crates-io";
     };
 
     code-flake = {
@@ -98,6 +110,8 @@
       inputs.rust-overlay.follows = "rust-overlay";
       inputs.git-hooks.follows = "git-hooks";
       inputs.microvm.follows = "microvm";
+      inputs.nocargo.follows = "nocargo";
+      inputs.registry-crates-io.follows = "registry-crates-io";
     };
   };
 
