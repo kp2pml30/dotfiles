@@ -8,25 +8,25 @@
 }:
 let
   cfg = config.kp2pml30.coder-vm;
+  executorCfg = config.services.ya-coder-executor;
   vm = import ../vm/lib.nix config.kp2pml30.vm.name;
-  ya = inputs.ya-coder.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
   executor = "ai-executor";
   agents = "ai-agents";
   workers = map (i: "ai-${toString i}") (lib.range 1 cfg.workers);
 in
 {
+  imports = [
+    inputs.ya-coder.nixosModules.executor
+    # pins persistent agents to their own workload users
+    inputs.dotfiles-private.nixosModules.ya-coder-executor
+  ];
+
   options.kp2pml30.coder-vm = {
     workers = lib.mkOption {
       type = lib.types.ints.between 1 8;
       default = 8;
-      description = "Workload users `ai-1`..`ai-N`, 1 per concurrently attached agent; data/uids.toml defines 8.";
-    };
-    users = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      readOnly = true;
-      default = workers;
-      description = "Workload users, for the harness's `[executor.*].users`.";
+      description = "Pool workload users `ai-1`..`ai-N`, 1 per concurrently attached agent; data/uids.toml defines 8.";
     };
     sshAddress = lib.mkOption {
       type = lib.types.str;
@@ -52,6 +52,22 @@ in
       ${agents}.gid = data.gids.${agents};
     };
 
+    # The harness reads root, knowledge and users from here
+    services.ya-coder-executor = {
+      enable = true;
+      user = executor;
+      root = "${vm.workDir}/coder";
+      # workload users must traverse the view parent; the default is in ai-executor's private home
+      knowledge = "${vm.workDir}/coder/knowledge";
+      unixUsers = workers;
+      workloadGroup = agents;
+      # agents keep their private dirs under ~/.local/share/ya/coder, so homes live in the share
+      homes = "${vm.workDir}/users";
+      # builds go through the VM host's nix-daemon
+      passEnv = [ "NIX_REMOTE" ];
+      environment.NIX_REMOTE = config.environment.sessionVariables.NIX_REMOTE;
+    };
+
     users.users = {
       # administration: `ssh root@vsock/<cid>` from the host, or the forwarded port
       root.openssh.authorizedKeys.keys = [ data.ssh-keys.kp2pml30-personal-pc ];
@@ -63,35 +79,12 @@ in
         openssh.authorizedKeys.keys = [ data.ssh-keys.ya-coder-executor ];
       };
     }
-    // lib.genAttrs workers (name: {
-      isNormalUser = true;
+    // lib.genAttrs (executorCfg.unixUsers ++ lib.attrValues executorCfg.pinnedUnixUsers) (name: {
       uid = data.uids.${name};
-      group = agents;
-      # agents keep their private dirs under ~/.local/share/ya/coder, so homes live in the share
-      home = "${vm.workDir}/users/${name}";
     });
 
-    security.sudo.extraRules = [
-      {
-        users = [ executor ];
-        runAs = lib.concatStringsSep "," workers;
-        commands = [
-          {
-            command = "ALL";
-            options = [ "NOPASSWD" ];
-          }
-        ];
-      }
-    ];
-
-    # The share mounts after activation, so `createHome` would land on the tmpfs below it.
-    # `coder` is the daemon root, the harness's `[executor.*].root`; workload users traverse it
-    systemd.tmpfiles.rules = [
-      "d ${vm.workDir}/coder 0755 ${executor} ${executor} -"
-      "d ${vm.workDir}/users 0755 root root -"
-      "d ${vm.workDir}/sshd 0700 root root -"
-    ]
-    ++ map (name: "d ${vm.workDir}/users/${name} 0700 ${name} ${agents} -") workers;
+    # The share mounts after activation, so `createHome` would land on the tmpfs below it
+    systemd.tmpfiles.rules = [ "d ${vm.workDir}/sshd 0700 root root -" ];
 
     services.openssh = {
       enable = true;
@@ -122,7 +115,6 @@ in
     ];
 
     environment.systemPackages = with pkgs; [
-      ya
       curl
       diffutils
       fd
