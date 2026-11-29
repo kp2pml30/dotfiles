@@ -1,18 +1,10 @@
 {
-  lib,
-  rustPlatform,
+  nocargo,
   src,
 }:
-rustPlatform.buildRustPackage {
-  pname = "nora";
-  version = (lib.importTOML "${src}/Cargo.toml").workspace.package.version;
-  inherit src;
-  cargoLock.lockFile = "${src}/Cargo.lock";
-  cargoBuildFlags = [
-    "-p"
-    "nora-registry"
-  ];
-  # Thousands of tests, many needing network or docker
-  doCheck = false;
+let
+  ws = nocargo.mkRustPackageOrWorkspace { inherit src; };
+in
+ws.release.nora-registry.bin.overrideAttrs {
   meta.mainProgram = "nora";
 }

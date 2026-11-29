@@ -8,7 +8,10 @@
 let
   cfg = config.kp2pml30.server;
   nora = import ../nora/common.nix;
-  package = pkgs.callPackage ../nora/package.nix { src = inputs.nora; };
+  package = pkgs.callPackage ../nora/package.nix {
+    src = inputs.nora;
+    nocargo = inputs.nocargo.lib.${pkgs.stdenv.hostPlatform.system};
+  };
   stateDir = "/var/lib/nora";
 
   configFile = (pkgs.formats.toml { }).generate "nora.toml" {
