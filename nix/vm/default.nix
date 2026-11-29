@@ -92,6 +92,11 @@ in
           default = false;
           description = "Start with the host.";
         };
+        options.restartIfChanged = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Restart the guest when a host rebuild changes it, ending whatever runs inside.";
+        };
         options.isolate = lib.mkOption {
           type = lib.types.bool;
           default = false;
@@ -109,7 +114,7 @@ in
     microvm.host.enable = true;
     microvm.vms = lib.mapAttrs (_: vm: {
       flake = inputs.self;
-      inherit (vm) autostart;
+      inherit (vm) autostart restartIfChanged;
     }) cfg.vms;
 
     # Without these the host would collect the closure of a running guest.
