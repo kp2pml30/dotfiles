@@ -5,6 +5,8 @@
 name: rec {
   workDir = "/vms/${name}";
   homeDir = "${workDir}/home";
+  # stands in for /var/tmp, which lives in the guest's RAM like /tmp
+  varTmpDir = "${workDir}/var-tmp";
 
   sshDir = "${workDir}/ssh";
   identityFile = "${sshDir}/id_ed25519";

@@ -69,6 +69,7 @@ in
       # agents keep their private dirs under ~/.local/share/ya/coder, so homes live in the share
       homes = "${vm.workDir}/users";
       homesGroup = "vm-host-nix";
+      varTmpRoot = vm.varTmpDir;
       # builds go through the VM host's nix-daemon
       passEnv = [ "NIX_REMOTE" ];
       environment.NIX_REMOTE = config.environment.sessionVariables.NIX_REMOTE;

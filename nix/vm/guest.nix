@@ -109,25 +109,33 @@ in
       users.users.${cfg.user}.home = vm.homeDir;
       systemd.tmpfiles.rules = [
         "d ${vm.homeDir} 0700 ${cfg.user} users -"
+        "d ${vm.varTmpDir} 1777 root root -"
         (
           if cfg.builderGroup == null then
             "z ${vm.identityFile} 0600 ${cfg.user} users -"
           else
             "z ${vm.identityFile} 0640 root ${cfg.builderGroup} -"
         )
+      ]
+      # per-user dirs keep their names; ya-coder's executor excludes its own
+      ++ lib.optionals (!(config.services.ya-coder-executor.enable or false)) [
+        "x /tmp/ya-*"
+        "x ${vm.varTmpDir}/ya-*"
       ];
 
-      # The private /tmp/ya-<uid in base32hex> ya-coder's executor gives workload users;
-      # left on /tmp when someone else already holds the name
+      # The private /tmp/ya-<uid in base32hex> ya-coder's executor gives workload users, with
+      # `var` linking its disk-backed twin; left on /tmp when someone else holds a name
       environment.extraInit = ''
         if [ "$UID" -ne 0 ]; then
-          _digits=0123456789abcdefghijklmnopqrstuv _n=$UID _tmp=
-          while _tmp=''${_digits:_n%32:1}$_tmp; _n=$((_n / 32)); [ "$_n" -ne 0 ]; do :; done
-          _tmp=/tmp/ya-$_tmp
-          if mkdir -m 0700 "$_tmp" 2>/dev/null || { [ -d "$_tmp" ] && [ ! -L "$_tmp" ] && [ -O "$_tmp" ] && chmod 0700 "$_tmp"; }; then
-            export TMPDIR=$_tmp TMP=$_tmp
+          _digits=0123456789abcdefghijklmnopqrstuv _n=$UID _name=
+          while _name=''${_digits:_n%32:1}$_name; _n=$((_n / 32)); [ "$_n" -ne 0 ]; do :; done
+          _private() { mkdir -m 0700 "$1" 2>/dev/null || { [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] && chmod 0700 "$1"; }; }
+          if _private "/tmp/ya-$_name"; then
+            export TMPDIR="/tmp/ya-$_name" TMP="/tmp/ya-$_name"
+            _private "${vm.varTmpDir}/ya-$_name" && ln -sfn "${vm.varTmpDir}/ya-$_name" "$TMPDIR/var"
           fi
-          unset _digits _n _tmp
+          unset -f _private
+          unset _digits _n _name
         fi
       '';
 
