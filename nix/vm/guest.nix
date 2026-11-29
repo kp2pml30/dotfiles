@@ -116,6 +116,20 @@ in
         )
       ];
 
+      # The private /tmp/ya-<uid in base32hex> ya-coder's executor gives workload users;
+      # left on /tmp when someone else already holds the name
+      environment.extraInit = ''
+        if [ "$UID" -ne 0 ]; then
+          _digits=0123456789abcdefghijklmnopqrstuv _n=$UID _tmp=
+          while _tmp=''${_digits:_n%32:1}$_tmp; _n=$((_n / 32)); [ "$_n" -ne 0 ]; do :; done
+          _tmp=/tmp/ya-$_tmp
+          if mkdir -m 0700 "$_tmp" 2>/dev/null || { [ -d "$_tmp" ] && [ ! -L "$_tmp" ] && [ -O "$_tmp" ] && chmod 0700 "$_tmp"; }; then
+            export TMPDIR=$_tmp TMP=$_tmp
+          fi
+          unset _digits _n _tmp
+        fi
+      '';
+
       programs.ssh.extraConfig = ''
         Host ${vm.hostAddress}
           User ${vm.builderUser}
