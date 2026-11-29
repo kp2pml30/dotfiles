@@ -1,0 +1,94 @@
+# Resolved without Tor and kept cached by dns-warm; each entry covers its subdomains.
+# Never list a zone with user-named subdomains (github.io, slack.com, storage.googleapis.com,
+# amazonaws.com, vercel.app, pages.dev, bsky.social, …)
+
+# Google
+google.com
+gstatic.com
+fonts.googleapis.com
+www.googleapis.com
+content.googleapis.com
+# Docs, Drive and Photos content
+googleusercontent.com
+youtube.com
+youtu.be
+ytimg.com
+googlevideo.com
+
+# Code
+github.com
+avatars.githubusercontent.com
+raw.githubusercontent.com
+nixos.org
+stackoverflow.com
+stackexchange.com
+sstatic.net
+crates.io
+docs.rs
+rust-lang.org
+pypi.org
+pythonhosted.org
+npmjs.com
+npmjs.org
+jsdelivr.net
+docker.io
+docker.com
+
+# AI and search
+claude.ai
+anthropic.com
+chatgpt.com
+openai.com
+duckduckgo.com
+bing.com
+
+# Work; <workspace>.slack.com would name the workspace, so only shared hosts
+linear.app
+app.slack.com
+edgeapi.slack.com
+wss-primary.slack.com
+wss-backup.slack.com
+slack-edge.com
+slack-imgs.com
+slackb.com
+
+# Reference and social
+wikipedia.org
+wikimedia.org
+reddit.com
+redd.it
+x.com
+twimg.com
+# Other instances are their own domains and would name the one used
+mastodon.social
+joinmastodon.org
+# Not bsky.social: its subdomains are user handles
+bsky.app
+bsky.network
+cloudflare.com
+facebook.com
+fbcdn.net
+instagram.com
+cdninstagram.com
+twitch.tv
+amazon.com
+microsoft.com
+apple.com
+
+# Messengers
+signal.org
+telegram.org
+t.me
+whatsapp.com
+whatsapp.net
+weixin.qq.com
+wechat.com
+line.me
+line-apps.com
+line-scdn.net
+viber.com
+messenger.com
+discord.com
+discord.gg
+discordapp.com
+discordapp.net

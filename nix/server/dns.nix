@@ -45,6 +45,43 @@ let
     ${cfg.zoneExtraRecords}
   '';
 
+  cacheConfig = extra: ''
+    cache {
+      # 2 queries with no gap of 1h make a name popular; refreshed at 20% TTL left
+      prefetch 2 1h 20%
+      serve_stale
+      ${extra}
+    }
+  '';
+
+  popularNames = lib.pipe ./dns-popular-names.txt [
+    builtins.readFile
+    (lib.splitString "\n")
+    (map (line: lib.trim (lib.head (lib.splitString "#" line))))
+    (lib.filter (name: name != ""))
+  ];
+
+  # The cache key includes the DO bit, so each name is warmed with and without it
+  warmQueries = pkgs.writeText "dns-warm-queries" (
+    lib.concatMapStrings (q: "${q.dnssec}${q.name} ${q.type}\n") (
+      lib.cartesianProduct {
+        dnssec = [
+          ""
+          "+dnssec "
+        ];
+        name = lib.concatMap (zone: [
+          zone
+          "www.${zone}"
+        ]) popularNames;
+        type = [
+          "A"
+          "AAAA"
+          "HTTPS"
+        ];
+      }
+    )
+  );
+
   # Separate SOCKS ports never share circuits
   torPaths = lib.genList (i: {
     name = "dnscrypt-tor-${toString i}";
@@ -108,10 +145,20 @@ lib.mkIf cfg.nginx {
         # A dead path costs every query a timeout until it is marked down
         max_fails 1
       }
-      cache {
-        prefetch 10
-        serve_stale
+      ${cacheConfig ""}
+    }
+
+    # Everyone asks for these, so they skip Tor. dns-warm reads them every minute, so
+    # prefetch refreshes them on TTL schedule; other subdomains are fetched on our lookups
+    ${lib.concatStringsSep " " popularNames} {
+      forward . tls://1.1.1.1 tls://1.0.0.1 {
+        tls_servername cloudflare-dns.com
       }
+      ${cacheConfig ''
+        # A 15min TTL floor caps upstream refreshes; CDNs keep old IPs serving that long
+        success 9984 3600 900
+        denial 9984 3600 900
+      ''}
     }
 
     tls://.:853 {
@@ -139,7 +186,50 @@ lib.mkIf cfg.nginx {
     );
   };
 
-  systemd.services = lib.listToAttrs (
+  # Prefetch fires on the 1st hit in the last 20% of a TTL, 180s for the 15min floor;
+  # warming well within that keeps refreshes off our lookups
+  systemd.timers.dns-warm = {
+    wantedBy = [ "timers.target" ];
+    timerConfig = {
+      OnActiveSec = "1min";
+      OnUnitActiveSec = "1min";
+      AccuracySec = "5s";
+    };
+  };
+  systemd.services = {
+    dns-warm = {
+      description = "Keep popular names in the CoreDNS cache";
+      after = [ "coredns.service" ];
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = lib.getExe (
+          pkgs.writeShellApplication {
+            name = "dns-warm";
+            runtimeInputs = [
+              pkgs.dig
+              pkgs.coreutils
+              pkgs.gnugrep
+            ];
+            text = ''
+              failed=$(shuf ${warmQueries} \
+                | dig @127.0.0.1 +noall +comments +tries=1 +time=5 -f - 2>&1 \
+                | grep -c -E 'communications error|status: SERVFAIL' || true)
+              if [ "$failed" != 0 ]; then
+                echo "$failed of $(wc -l < ${warmQueries}) queries failed"
+                exit 1
+              fi
+            '';
+          }
+        );
+        DynamicUser = true;
+        ProtectSystem = "strict";
+        ProtectHome = true;
+        PrivateTmp = true;
+        NoNewPrivileges = true;
+      };
+    };
+  }
+  // lib.listToAttrs (
     map (
       p:
       lib.nameValuePair p.name {
