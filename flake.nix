@@ -502,6 +502,7 @@
                 hooks = true;
               };
               kp2pml30.nora-client.enable = true;
+              kp2pml30.sync-files.enable = true;
 
               kp2pml30.zfs = {
                 enable = true;

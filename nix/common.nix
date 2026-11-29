@@ -17,6 +17,7 @@ in
 {
   imports = [
     ./secrets
+    ./sync-files
     ./oom-killer.nix
     ./zfs.nix
     ./nora/client.nix
