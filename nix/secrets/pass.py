@@ -38,7 +38,7 @@ Setting up a recipient
 
 4. Add/remove recipients later (re-encrypts in place):
 
-	./pass.py reader some/path --add alice --delete laptop
+	./pass.py recipients some/path --add alice --delete laptop
 """
 
 import argparse
@@ -115,7 +115,7 @@ def decrypt(name: str) -> bytes:
 	if not os.access(ident, os.R_OK):
 		print(f'{ident} not readable; prefixing with sudo', file=sys.stderr)
 		cmd = ['sudo', '--'] + cmd
-	result = subprocess.run(cmd, stdout=subprocess.PIPE)
+	result = subprocess.run(cmd, check=False, stdout=subprocess.PIPE)
 	if result.returncode:
 		sys.exit(f'decrypt failed with status {result.returncode}')
 	return result.stdout
@@ -128,7 +128,7 @@ def encrypt(name: str, plaintext: bytes, ids: list[str]) -> None:
 	for rid in ids:
 		args += ['-R', str(key_path(rid))]
 	args += ['-o', str(dp)]
-	result = subprocess.run(args, input=plaintext)
+	result = subprocess.run(args, check=False, input=plaintext)
 	if result.returncode:
 		sys.exit(f'encrypt failed with status {result.returncode}')
 
@@ -171,6 +171,7 @@ def cmd_edit(args: argparse.Namespace) -> None:
 	if dp.is_file():
 		check = subprocess.run(
 			[age, '-d', '-i', str(ident), str(dp)],
+			check=False,
 			stdout=subprocess.DEVNULL,
 		)
 		if check.returncode:
@@ -197,6 +198,7 @@ def cmd_edit(args: argparse.Namespace) -> None:
 	]
 	result = subprocess.run(
 		prefix + cmd,
+		check=False,
 		env=env,
 	)
 	if result.returncode:
@@ -234,7 +236,7 @@ def cmd_list_recipients(args: argparse.Namespace) -> None:
 		print(rid)
 
 
-def cmd_reader(args: argparse.Namespace) -> None:
+def cmd_recipients(args: argparse.Namespace) -> None:
 	name = args.path
 	if not data_path(name).is_file():
 		sys.exit(f'{data_path(name)} does not exist')
@@ -290,11 +292,11 @@ def main() -> None:
 	sp.add_argument('path')
 	sp.set_defaults(func=cmd_list_recipients)
 
-	sp = sub.add_parser('reader', help='modify recipient list and re-encrypt')
+	sp = sub.add_parser('recipients', help='modify recipient list and re-encrypt')
 	sp.add_argument('path')
 	sp.add_argument('--add', action='append', help='add recipient id (repeatable)')
 	sp.add_argument('--delete', action='append', help='remove recipient id (repeatable)')
-	sp.set_defaults(func=cmd_reader)
+	sp.set_defaults(func=cmd_recipients)
 
 	args = p.parse_args()
 	args.func(args)
