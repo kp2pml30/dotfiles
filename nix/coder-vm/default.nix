@@ -50,7 +50,12 @@ in
     users.groups = {
       ${executor}.gid = data.gids.${executor};
       ${agents}.gid = data.gids.${agents};
+      # the host's vm-homes: its nix-daemon client checks GC roots in workload homes
+      vm-host-nix.gid = data.gids.vm-homes;
     };
+
+    # agents fetch nothing to resolve flake names; the system registry pins nixpkgs
+    nix.settings.flake-registry = "";
 
     # The harness reads root, knowledge and users from here
     services.ya-coder-executor = {
@@ -63,6 +68,7 @@ in
       workloadGroup = agents;
       # agents keep their private dirs under ~/.local/share/ya/coder, so homes live in the share
       homes = "${vm.workDir}/users";
+      homesGroup = "vm-host-nix";
       # builds go through the VM host's nix-daemon
       passEnv = [ "NIX_REMOTE" ];
       environment.NIX_REMOTE = config.environment.sessionVariables.NIX_REMOTE;

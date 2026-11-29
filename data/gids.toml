@@ -18,3 +18,5 @@ users = 100
 virtualMail = 1400
 xray = 991
 ya-coder = 1500
+# VM hosts: added to the nix-daemon clients of coder VMs, whose workload homes it may traverse
+vm-homes = 1620

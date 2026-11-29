@@ -117,9 +117,10 @@ in
       ];
       extra-substituters = [
         "https://nix-community.cachix.org"
-        "https://nix-cache.ygr.ai/genlayer"
         "https://cache.nix.kp2pml30.moe"
-      ];
+      ]
+      # needs credentials, which only personal machines carry
+      ++ lib.optional (config.kp2pml30.machine-kind == "personal") "https://nix-cache.ygr.ai/genlayer";
       extra-trusted-public-keys = [
         "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
         "genlayer:hMvP8BkI2v8E3BtzMB9HQyIEZz/ahNdBZo/JEQ5hpVA="

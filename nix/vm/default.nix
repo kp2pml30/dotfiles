@@ -3,6 +3,7 @@
   pkgs,
   lib,
   inputs,
+  data,
   ...
 }:
 let
@@ -10,6 +11,13 @@ let
   vmLib = import ./lib.nix;
   perVm = f: lib.mapAttrs' (name: vm: f name (vmLib name) vm) cfg.vms;
   builderUsers = map (name: (vmLib name).builderUser) (builtins.attrNames cfg.vms);
+  # Guests whose workload homes admit gid vm-homes, so this host's nix-daemon client can check
+  # GC roots in them on the shared mount
+  traversing = lib.filter (
+    name:
+    (inputs.self.nixosConfigurations.${name}.config.services.ya-coder-executor.homesGroup or null)
+    != null
+  ) (builtins.attrNames cfg.vms);
 
   # Egress filtering for `isolate`: the firewall owns 1 static chain per VM, and the VM's
   # unit jumps to it from its own cgroup, which xt_cgroup resolves only while it exists
@@ -139,12 +147,16 @@ in
       authorizedKeysFiles = [ "/var/lib/vm-keys/%u/authorized_keys" ];
     };
 
-    users.groups.vm-builders = { };
+    users.groups = {
+      vm-builders = { };
+    }
+    // lib.optionalAttrs (traversing != [ ]) { vm-homes.gid = data.gids.vm-homes; };
     users.users = perVm (
       name: v: _:
       lib.nameValuePair v.builderUser {
         isSystemUser = true;
         group = "vm-builders";
+        extraGroups = lib.optional (lib.elem name traversing) "vm-homes";
         # ssh-ng runs `nix daemon --stdio`, which needs a real shell
         shell = pkgs.bashInteractive;
         description = "Untrusted nix-daemon client for MicroVM ${name}";

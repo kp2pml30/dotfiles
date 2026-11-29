@@ -8,6 +8,7 @@
 let
   cfg = config.kp2pml30.vm;
   vm = import ./lib.nix cfg.name;
+  nixRemote = "mounted-ssh-ng://${vm.builderUser}@${vm.hostAddress}";
 
   # deterministic locally-administered address, so the guest keeps its lease
   mac =
@@ -153,7 +154,9 @@ in
       # boot-time nix (microvm's registerClosure, home-manager activation, which
       # runs a login shell) must keep using the local db, while every login
       # session goes to the host.
-      environment.sessionVariables.NIX_REMOTE = "mounted-ssh-ng://${vm.builderUser}@${vm.hostAddress}";
+      environment.sessionVariables.NIX_REMOTE = nixRemote;
+      # user managers, such as a lingering agent's, run no boot-time nix
+      systemd.user.settings.Manager.DefaultEnvironment = "NIX_REMOTE=${nixRemote}";
       security.sudo.extraConfig = ''
         Defaults env_keep += "NIX_REMOTE"
       '';
