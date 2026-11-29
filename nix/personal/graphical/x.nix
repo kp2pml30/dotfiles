@@ -4,6 +4,7 @@
   lib,
   rootPath,
   linkTree,
+  inputs,
   ...
 }:
 let
@@ -229,10 +230,7 @@ lib.mkIf cfg.xserver {
       };
       ".config/awesome/tui-menu.lua".text = tuiMenuLua;
       ".config/awesome/deficient" = {
-        source = builtins.fetchGit {
-          url = "https://github.com/deficient/deficient.git";
-          rev = "22ad2bea198f0c231afac0b7197d9b4eb6d80da3";
-        };
+        source = inputs.deficient;
         recursive = true;
       };
     };

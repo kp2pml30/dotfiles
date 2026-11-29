@@ -1,10 +1,11 @@
 {
   pkgs,
   modulesPath,
+  inputs,
   ...
 }:
 let
-  uboot = pkgs.callPackage ./uboot.nix { };
+  uboot = pkgs.callPackage ./uboot.nix { rkbinSrc = inputs.rkbin; };
 in
 {
   imports = [

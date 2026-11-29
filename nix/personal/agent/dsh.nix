@@ -2,10 +2,15 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 let
   cfg = config.kp2pml30;
+  # the ones Codex lists in its picker, in its order
+  codexModels = lib.sortOn (model: model.priority) (
+    lib.filter (model: model.visibility == "list") (lib.importJSON inputs.codex-models).models
+  );
   braveMcp = pkgs.callPackage ./brave-search-mcp { };
   yaml = pkgs.formats.yaml { };
   secretsDir = "/run/agent-secrets";
@@ -178,24 +183,10 @@ let
       id = "dsh-tui-subagent-model-selection-settings";
       config = {
         enabled = true;
-        allowedModels =
-          map
-            (model: {
-              provider = "openai-codex";
-              inherit model;
-            })
-            [
-              "gpt-6.2-astra"
-              "gpt-6.2-sol"
-              "gpt-6.1-sol"
-              "gpt-6-astra"
-              "gpt-6.1-terra"
-              "gpt-6-sol"
-              "gpt-6-luna"
-              "gpt-5.6-sol"
-              "gpt-5.6-terra"
-              "gpt-5.6-luna"
-            ];
+        allowedModels = map (model: {
+          provider = "openai-codex";
+          model = model.slug;
+        }) codexModels;
       };
     }
   ];

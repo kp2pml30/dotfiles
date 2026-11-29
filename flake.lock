@@ -20,6 +20,22 @@
         "type": "github"
       }
     },
+    "barbar-nvim": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1777407790,
+        "narHash": "sha256-D2/zgmi+dgq8w00ZdPDbppaPaXi/AYNnDOyYMG7nJ5I=",
+        "owner": "romgrk",
+        "repo": "barbar.nvim",
+        "rev": "a4bef5b4fc1f064f2f673172252028eae18191c9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "romgrk",
+        "repo": "barbar.nvim",
+        "type": "github"
+      }
+    },
     "blobs": {
       "flake": false,
       "locked": {
@@ -79,6 +95,34 @@
         "type": "github"
       }
     },
+    "codex-models": {
+      "flake": false,
+      "locked": {
+        "narHash": "sha256-KiSb7giIsElIuancFoabwPeEuPdtvbyenwmTQQzZh3k=",
+        "type": "file",
+        "url": "https://raw.githubusercontent.com/openai/codex/rust-v0.172.0/codex-rs/models-manager/models.json"
+      },
+      "original": {
+        "type": "file",
+        "url": "https://raw.githubusercontent.com/openai/codex/rust-v0.172.0/codex-rs/models-manager/models.json"
+      }
+    },
+    "deficient": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1725028839,
+        "narHash": "sha256-INZx053s/PIbRw3mLCobybVuuJENjhyxnsv3LDzi/AI=",
+        "owner": "deficient",
+        "repo": "deficient",
+        "rev": "22ad2bea198f0c231afac0b7197d9b4eb6d80da3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "deficient",
+        "repo": "deficient",
+        "type": "github"
+      }
+    },
     "directional-ui": {
       "flake": false,
       "locked": {
@@ -109,17 +153,33 @@
         ]
       },
       "locked": {
-        "lastModified": 1795763324,
-        "narHash": "sha256-fnYsUI8gxG/Lu44fVctXzAl15G/BfHn30WxpX/5tEC4=",
+        "lastModified": 1795944426,
+        "narHash": "sha256-t7fgz/9eof5gl7k/hnczNjmgRO6p+9/HmFi9eCfFg5s=",
         "ref": "refs/heads/main",
-        "rev": "8a8a6a62058f0857faf703e6c27397084b0e686a",
-        "revCount": 7,
+        "rev": "64806f5bb3a99b343aa7a5e2d52ba470c215a4b2",
+        "revCount": 11,
         "type": "git",
         "url": "ssh://forgejo@git.kp2pml30.moe/kp2pml30/dotfiles-private.git"
       },
       "original": {
         "type": "git",
         "url": "ssh://forgejo@git.kp2pml30.moe/kp2pml30/dotfiles-private.git"
+      }
+    },
+    "feline-nvim": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1695233919,
+        "narHash": "sha256-u9TY9DrjDgBYJYG8RJtU+ZqFjsi2YknV2R6rL+ISb/M=",
+        "owner": "famiu",
+        "repo": "feline.nvim",
+        "rev": "3587f57480b88e8009df7b36dc84e9c7ff8f2c49",
+        "type": "github"
+      },
+      "original": {
+        "owner": "famiu",
+        "repo": "feline.nvim",
+        "type": "github"
       }
     },
     "flake-compat": {
@@ -438,6 +498,22 @@
         "type": "github"
       }
     },
+    "nvim-web-devicons": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1777339182,
+        "narHash": "sha256-ESwmag9Ns7RkWqINIVKOmj26XG1Z6NAnfK2N+T7djPA=",
+        "owner": "nvim-tree",
+        "repo": "nvim-web-devicons",
+        "rev": "4fc505ac7bd7692824a142e96e5f529c133862f8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nvim-tree",
+        "repo": "nvim-web-devicons",
+        "type": "github"
+      }
+    },
     "registry-crates-io": {
       "flake": false,
       "locked": {
@@ -454,12 +530,33 @@
         "type": "github"
       }
     },
+    "rkbin": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1749809222,
+        "narHash": "sha256-gNCZwJd9pjisk6vmvtRNyGSBFfAYOADTa5Nd6Zk+qEk=",
+        "owner": "rockchip-linux",
+        "repo": "rkbin",
+        "rev": "74213af1e952c4683d2e35952507133b61394862",
+        "type": "github"
+      },
+      "original": {
+        "owner": "rockchip-linux",
+        "repo": "rkbin",
+        "rev": "74213af1e952c4683d2e35952507133b61394862",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "agent-skills": "agent-skills",
+        "barbar-nvim": "barbar-nvim",
         "claude-code": "claude-code",
         "code-flake": "code-flake",
+        "codex-models": "codex-models",
+        "deficient": "deficient",
         "dotfiles-private": "dotfiles-private",
+        "feline-nvim": "feline-nvim",
         "flake-utils": "flake-utils",
         "gh-stack": "gh-stack",
         "git-hooks": "git-hooks",
@@ -472,10 +569,13 @@
         "nixpkgs": "nixpkgs",
         "nocargo": "nocargo",
         "nora": "nora",
+        "nvim-web-devicons": "nvim-web-devicons",
         "registry-crates-io": "registry-crates-io",
+        "rkbin": "rkbin",
         "rust-overlay": "rust-overlay",
         "simple-nixos-mailserver": "simple-nixos-mailserver",
         "systems": "systems",
+        "vim-yadi": "vim-yadi",
         "ya-coder": "ya-coder",
         "zen-browser": "zen-browser"
       }
@@ -557,6 +657,22 @@
         "type": "github"
       }
     },
+    "vim-yadi": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1709676813,
+        "narHash": "sha256-R+vzH37jpHiGO60tQgYnjCdHliCzJ0thsFq9f6F5IoE=",
+        "owner": "timakro",
+        "repo": "vim-yadi",
+        "rev": "d63c811337b2f75de52f16efee176695f31e7fbc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "timakro",
+        "repo": "vim-yadi",
+        "type": "github"
+      }
+    },
     "ya-coder": {
       "inputs": {
         "directional-ui": "directional-ui",
@@ -583,12 +699,12 @@
         ]
       },
       "locked": {
-        "lastModified": 1795763238,
+        "lastModified": 1795944332,
         "lfs": true,
-        "narHash": "sha256-Een7tBNMnSSDl6jq5l7foeGPJGNSeQJTcyOdGo6hR8U=",
+        "narHash": "sha256-+rLigktXBuxQogKVW4U+zbuuZ7ShQAn6GGBZ5vnjbzY=",
         "ref": "refs/heads/main",
-        "rev": "1b85c51bb0524e30e80f323a4be550e9d0ce049a",
-        "revCount": 325,
+        "rev": "612185da11aaf8684d4380cf926817346edda74b",
+        "revCount": 327,
         "type": "git",
         "url": "ssh://forgejo@git.kp2pml30.moe/ya/coder.git"
       },

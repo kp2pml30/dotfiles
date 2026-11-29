@@ -1,15 +1,9 @@
-{ buildUBoot, lib }:
+{
+  buildUBoot,
+  # not `rkbin`, which callPackage would silently fill with nixpkgs' blobs
+  rkbinSrc,
+}:
 
-let
-  rkbin = builtins.fetchGit {
-    url = "https://github.com/rockchip-linux/rkbin.git";
-    # Bumped from 9b6f766 (DDR v1.03 / BL31 v1.04): the v1.03 DDR blob is
-    # unproven on this board, while DDR v1.09 / BL31 v1.20 was confirmed to
-    # train the 16GB LPDDR5 NanoPi M5 over maskrom USB.
-    rev = "74213af1e952c4683d2e35952507133b61394862";
-    shallow = true;
-  };
-in
 buildUBoot {
   defconfig = "nanopi-m5-rk3576_defconfig";
 
@@ -18,8 +12,8 @@ buildUBoot {
   # bridge tops out at 921600 and will not work.
 
   extraMakeFlags = [
-    "BL31=${rkbin}/bin/rk35/rk3576_bl31_v1.20.elf"
-    "ROCKCHIP_TPL=${rkbin}/bin/rk35/rk3576_ddr_lp4_2112MHz_lp5_2736MHz_v1.09.bin"
+    "BL31=${rkbinSrc}/bin/rk35/rk3576_bl31_v1.20.elf"
+    "ROCKCHIP_TPL=${rkbinSrc}/bin/rk35/rk3576_ddr_lp4_2112MHz_lp5_2736MHz_v1.09.bin"
   ];
 
   # u-boot-rockchip.bin     -> SD/eMMC layout (idbloader+itb at sector 64)

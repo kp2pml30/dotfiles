@@ -102,6 +102,38 @@
       flake = false;
     };
 
+    # DDR v1.09 / BL31 v1.20, confirmed to train the 16GB LPDDR5 NanoPi M5; bump on purpose only
+    rkbin = {
+      url = "github:rockchip-linux/rkbin/74213af1e952c4683d2e35952507133b61394862";
+      flake = false;
+    };
+    deficient = {
+      url = "github:deficient/deficient";
+      flake = false;
+    };
+    barbar-nvim = {
+      url = "github:romgrk/barbar.nvim";
+      flake = false;
+    };
+    feline-nvim = {
+      url = "github:famiu/feline.nvim";
+      flake = false;
+    };
+    vim-yadi = {
+      url = "github:timakro/vim-yadi";
+      flake = false;
+    };
+    nvim-web-devicons = {
+      url = "github:nvim-tree/nvim-web-devicons";
+      flake = false;
+    };
+    # Codex's model catalog at a release, a branch URL would break the locked hash on every edit;
+    # ya-coder's `codex_version` in dotfiles-private must name the same release
+    codex-models = {
+      url = "file+https://raw.githubusercontent.com/openai/codex/rust-v0.172.0/codex-rs/models-manager/models.json";
+      flake = false;
+    };
+
     # Private repo, so hosts evaluating this input need a forgejo ssh key
     ya-coder = {
       url = "git+ssh://forgejo@git.kp2pml30.moe/ya/coder.git?lfs=1";
