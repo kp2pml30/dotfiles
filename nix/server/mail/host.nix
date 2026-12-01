@@ -212,8 +212,8 @@ in
         # The domain's dots would split a full address into hierarchy levels
         prefix = "shared${sep}$username${sep}";
         # Matches the userdb home, without looking it up
-        mail_path = "${storage}/%{owner_domain}/%{owner_username}/mail";
-        mail_index_private_path = "~/shared/%{owner_username}";
+        mail_path = "${storage}/%{owner_user | domain}/%{owner_user | username}/mail";
+        mail_index_private_path = "~/shared/%{owner_user | username}";
         subscriptions = false;
         list = "children";
       };
