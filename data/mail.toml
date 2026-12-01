@@ -31,6 +31,9 @@ aliases = []
 aliases = ["secretary"]
 # Delivery adds the `suspect` keyword on failed DMARC or an rspamd spam verdict
 tag-suspect = true
+# Accounts never tagged when DMARC passes for them; outside addresses go in
+# kp2pml30.server.mail-trusted
+trusted = ["kp2pml30"]
 # Mail her tool hides as suspect stays visible to the owner here
 readers = ["kp2pml30"]
 

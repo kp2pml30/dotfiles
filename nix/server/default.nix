@@ -44,6 +44,11 @@ in
     xray = lib.mkEnableOption "";
     headscale = lib.mkEnableOption "";
     mail-relay = lib.mkEnableOption "public mail front forwarding to nanopi-m5";
+    mail-trusted = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.listOf lib.types.str);
+      default = { };
+      description = "Outside sender addresses, per account, its tag-suspect sieve trusts on a DMARC pass";
+    };
 
     zoneExtraRecords = lib.mkOption {
       type = lib.types.lines;

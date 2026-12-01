@@ -26,6 +26,12 @@ let
     lib.attrNames accounts ++ lib.concatMap (a: a.aliases) (lib.attrValues accounts) ++ reserved.names;
 
   inboxOnly = acc: acc.inbox-only or false;
+  extraTrusted = config.kp2pml30.server.mail-trusted;
+  trustedSenders =
+    name: acc:
+    lib.concatMap (t: map address ([ t ] ++ accounts.${t}.aliases)) (acc.trusted or [ ])
+    ++ extraTrusted.${name} or [ ];
+  sieveList = xs: "[${lib.concatMapStringsSep ", " (x: ''"${x}"'') xs}]";
   sep = config.mailserver.hierarchySeparator;
   storage = config.mailserver.storage.path;
   # Dovecot right names; `doveadm acl` does not take IMAP letters
@@ -74,6 +80,20 @@ in
       assertion = lib.all (acc: !(inboxOnly acc && acc.tag-suspect or false)) (lib.attrValues accounts);
       message = "mail: inbox-only and tag-suspect each bring their own sieve script";
     }
+    {
+      assertion = lib.all (
+        name:
+        let
+          acc = accounts.${name} or { };
+        in
+        trustedSenders name acc != [ ]
+        ->
+          acc.tag-suspect or false
+          && lib.all (t: accounts ? ${t}) (acc.trusted or [ ])
+          && lib.all (t: builtins.match ''[^"\\@]+@[^"\\@]+'' t != null) (extraTrusted.${name} or [ ])
+      ) (lib.attrNames accounts ++ lib.attrNames extraTrusted);
+      message = "mail: trusted senders need tag-suspect, accounts in trusted and plain addresses in mail-trusted";
+    }
   ];
 
   mailserver = {
@@ -108,11 +128,19 @@ in
               hashedPasswordFile = "${secrets}/${name}.hash";
             }
             // lib.optionalAttrs (acc.tag-suspect or false) {
-              # Matches failures only: a sender can add a header that claims a pass, never remove ours.
-              # Keeping implicitly leaves spam to the global after script
+              # A sender can add a header that claims a pass, never remove ours: trust needs no other
+              # DMARC result anywhere. Keeping implicitly leaves spam to the global after script
               sieveScript = ''
-                require "imap4flags";
-                if anyof (
+                require ["imap4flags", "relational", "comparator-i;ascii-numeric"];
+                if allof (
+                  header :count "eq" :comparator "i;ascii-numeric" "from" "1",
+                  address :is "from" ${sieveList (trustedSenders name acc)},
+                  header :contains "Authentication-Results" "dmarc=pass",
+                  not header :contains "Authentication-Results" [
+                    "dmarc=fail", "dmarc=temperror", "dmarc=permerror", "dmarc=none"
+                  ]
+                ) {
+                } elsif anyof (
                   header :contains "Authentication-Results" "dmarc=fail",
                   header :is "X-Rspamd-Action" [ "add header", "rewrite subject" ]
                 ) {
