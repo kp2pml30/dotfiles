@@ -699,12 +699,12 @@
         ]
       },
       "locked": {
-        "lastModified": 1796138497,
+        "lastModified": 1796144233,
         "lfs": true,
-        "narHash": "sha256-jgKniKr1zlueIRNPIt7EIetkOC0sjCDLiF9W1GEtx/A=",
+        "narHash": "sha256-GITxsRnyxEC70MWbI4b3a6MitMuW8qqK4LZDboZa06s=",
         "ref": "refs/heads/main",
-        "rev": "0734868d9212324e0c9c67411ee20fef719977c3",
-        "revCount": 353,
+        "rev": "2883790169a72f4ac0e68f3bf590dc437f8b11a1",
+        "revCount": 364,
         "type": "git",
         "url": "ssh://forgejo@git.kp2pml30.moe/ya/coder.git"
       },
