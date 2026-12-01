@@ -15,6 +15,7 @@ When asked to propose, research, or think — not implement:
 3. Exception to both points above: if I said we're doing sticks and glue for speed, skip the polish
 4. No sweeping under the rag is allowed: corner cases matter
 5. NEVER use crazy python scripts where regular edit or apply patch tool would have worked
+6. No third-party AI lab co-authored / session ids / ads anywhere
 
 # 3. Comments
 
