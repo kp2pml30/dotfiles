@@ -26,12 +26,21 @@ let
     lib.attrNames accounts ++ lib.concatMap (a: a.aliases) (lib.attrValues accounts) ++ reserved.names;
 
   inboxOnly = acc: acc.inbox-only or false;
-  readers = acc: acc.readers or [ ];
   sep = config.mailserver.hierarchySeparator;
   storage = config.mailserver.storage.path;
   # Dovecot right names; `doveadm acl` does not take IMAP letters
   ownerRights = "lookup read write write-seen write-deleted insert post expunge create delete admin";
-  readerRights = "lookup read write write-seen write-deleted expunge";
+  # Observers may set keywords, but not \Seen or \Deleted, so the owner's view stays as it was
+  shares =
+    acc:
+    map (name: {
+      inherit name;
+      rights = "lookup read write write-seen write-deleted expunge";
+    }) (acc.readers or [ ])
+    ++ map (name: {
+      inherit name;
+      rights = "lookup read write";
+    }) (acc.observers or [ ]);
 in
 {
   assertions = [
@@ -52,10 +61,18 @@ in
       message = "mail: internal names an address that is not served";
     }
     {
-      assertion = lib.all (n: lib.all (r: r != n && accounts ? ${r}) (readers accounts.${n})) (
-        lib.attrNames accounts
-      );
-      message = "mail: readers must be other accounts";
+      assertion = lib.all (
+        n:
+        let
+          names = map (s: s.name) (shares accounts.${n});
+        in
+        lib.unique names == names && lib.all (r: r != n && accounts ? ${r}) names
+      ) (lib.attrNames accounts);
+      message = "mail: readers and observers must be distinct other accounts";
+    }
+    {
+      assertion = lib.all (acc: !(inboxOnly acc && acc.tag-suspect or false)) (lib.attrValues accounts);
+      message = "mail: inbox-only and tag-suspect each bring their own sieve script";
     }
   ];
 
@@ -87,7 +104,22 @@ in
               '';
             }
           else
-            { hashedPasswordFile = "${secrets}/${name}.hash"; }
+            {
+              hashedPasswordFile = "${secrets}/${name}.hash";
+            }
+            // lib.optionalAttrs (acc.tag-suspect or false) {
+              # Matches failures only: a sender can add a header that claims a pass, never remove ours.
+              # Keeping implicitly leaves spam to the global after script
+              sieveScript = ''
+                require "imap4flags";
+                if anyof (
+                  header :contains "Authentication-Results" "dmarc=fail",
+                  header :is "X-Rspamd-Action" [ "add header", "rewrite subject" ]
+                ) {
+                  addflag "suspect";
+                }
+              '';
+            }
         )
       )
     ) accounts;
@@ -253,16 +285,16 @@ in
         let
           owner = lib.escapeShellArg (address name);
           mailbox = lib.escapeShellArg "shared${sep}${name}${sep}INBOX";
-          keep = map (r: "user=${address r}") (readers acc);
+          keep = map (s: "user=${address s.name}") (shares acc);
         in
         # Once a dovecot-acl file exists, the owner's implicit full rights are gone
-        lib.optionalString (readers acc != [ ]) ''
+        lib.optionalString (shares acc != [ ]) ''
           doveadm acl set -u ${owner} INBOX owner ${ownerRights}
         ''
-        + lib.concatMapStrings (r: ''
-          doveadm acl set -u ${owner} INBOX ${lib.escapeShellArg "user=${address r}"} ${readerRights}
-          doveadm mailbox subscribe -u ${lib.escapeShellArg (address r)} ${mailbox}
-        '') (readers acc)
+        + lib.concatMapStrings (s: ''
+          doveadm acl set -u ${owner} INBOX ${lib.escapeShellArg "user=${address s.name}"} ${s.rights}
+          doveadm mailbox subscribe -u ${lib.escapeShellArg (address s.name)} ${mailbox}
+        '') (shares acc)
         + ''
           doveadm -f tab -h acl get -u ${owner} INBOX | cut -f1 | while read -r id; do
             case "$id" in

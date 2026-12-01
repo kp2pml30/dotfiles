@@ -20,6 +20,8 @@ aliases = [
     "gmail-work",
     "alerts-internal",
 ]
+# Violet's mail tool shows her only what the classifier handed her, redacted
+observers = ["violet"]
 
 # Any bot sends from here and reads direct replies
 [accounts.robo-kira]
@@ -27,6 +29,10 @@ aliases = []
 
 [accounts.violet]
 aliases = ["secretary"]
+# Delivery adds the `suspect` keyword on failed DMARC or an rspamd spam verdict
+tag-suspect = true
+# Mail her tool hides as suspect stays visible to the owner here
+readers = ["kp2pml30"]
 
 # Nobody logs in or sends as it; readers see its INBOX under shared.security.
 [accounts.security]
