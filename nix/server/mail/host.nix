@@ -288,7 +288,8 @@ in
         master = true;
         # Only for accounts the next passdb knows
         result_success = "continue";
-        fields.allow_nets = "127.0.0.1/32 ::1/128";
+        # Not ::1: webmail logs in from there on behalf of tailnet users
+        fields.allow_nets = "127.0.0.1/32";
       };
     })
   ];

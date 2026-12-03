@@ -517,6 +517,7 @@
 
             inputs.simple-nixos-mailserver.nixosModules.default
             ./nix/server/mail/host.nix
+            ./nix/server/mail/webmail.nix
             inputs.dotfiles-private.nixosModules.ya-coder
 
             ./nix/vm
