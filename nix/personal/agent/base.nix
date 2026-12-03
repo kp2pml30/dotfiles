@@ -31,6 +31,19 @@ let
   # one blank line between sections, regardless of how each file ends
   stitch =
     parts: lib.concatMapStringsSep "\n" (p: text-to-prompt-part p (builtins.readFile p)) parts + "\n";
+
+  yaClient = inputs.ya-coder.packages.${pkgs.stdenv.hostPlatform.system}.client;
+  harnessSocket =
+    inputs.self.nixosConfigurations.nanopi-m5.config.kp2pml30.ya-coder.mailHandoff.socket;
+  # The harness runs on nanopi-m5; its TUI runs here over a forwarded socket
+  yaTui = pkgs.writeShellScriptBin "ya-tui" ''
+    set -eu
+    dir=$(mktemp -d "''${XDG_RUNTIME_DIR:?}/ya-tui.XXXXXX")
+    trap '${pkgs.openssh}/bin/ssh -S "$dir/ctl" -O exit nanopi 2>/dev/null; rm -rf "$dir"' EXIT
+    ${pkgs.openssh}/bin/ssh -fNM -S "$dir/ctl" -o ExitOnForwardFailure=yes \
+      -L "$dir/sock:${harnessSocket}" ${cfg.username}@nanopi-m5.ts.kp2pml30.moe
+    ${lib.getExe yaClient} coder --socket "$dir/sock" "$@"
+  '';
 in
 {
   config = lib.mkIf cfg.agent.enable {
@@ -50,7 +63,8 @@ in
       fd
       yj
       yq
-      inputs.ya-coder.packages.${pkgs.stdenv.hostPlatform.system}.default
+      yaClient
+      yaTui
     ];
 
     home-manager.users.${cfg.username} =

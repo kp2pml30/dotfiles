@@ -107,7 +107,9 @@ in
         ]
         ++ lib.optional config.networking.networkmanager.enable "networkmanager"
         ++ lib.optional cfg.nginx "acme"
-        ++ lib.optional config.virtualisation.docker.enable "docker";
+        ++ lib.optional config.virtualisation.docker.enable "docker"
+        # ya-tui on mini forwards the harness socket over ssh as this user
+        ++ lib.optional (config.kp2pml30 ? ya-coder) config.kp2pml30.ya-coder.socketGroup;
         hashedPassword = "$6$UK6oHr2gPRYD4Rak$lgF.mYReC0jahNuI4kt0j/CsrajVzMprvp3HgjKwwsjYHU6/Ur9jfROXZbKhhpyCLRmnlCpWeRCbHEYO/jhIv/";
       };
     }
