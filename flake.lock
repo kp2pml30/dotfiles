@@ -153,11 +153,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796303154,
-        "narHash": "sha256-XhR5TML2lc0BCuYaKqJxGv+k3MbhKULSOBTjSDi7f1o=",
+        "lastModified": 1796328436,
+        "narHash": "sha256-VcjhN6iHWHyOTQqztqKnZKBku+t6CmwATki1PgC42UY=",
         "ref": "refs/heads/main",
-        "rev": "99ff470c54b558a7a0788cd54911c6a624426c0c",
-        "revCount": 25,
+        "rev": "f21a848cf36c45ba5942a83f81674af877ea3589",
+        "revCount": 28,
         "type": "git",
         "url": "ssh://forgejo@git.kp2pml30.moe/kp2pml30/dotfiles-private.git"
       },
@@ -699,12 +699,12 @@
         ]
       },
       "locked": {
-        "lastModified": 1796303403,
+        "lastModified": 1796328290,
         "lfs": true,
-        "narHash": "sha256-ydxMHaZKrSxCcIxN4e9JNnw/AH1XhDsoUUOd/QTdLnA=",
+        "narHash": "sha256-kUWtBBaR5P2i1z1Pdq+esVbJSaW+I2C00dEjAGrYG14=",
         "ref": "refs/heads/main",
-        "rev": "33debd582d08390bfb49f515a0c4b7aa0feccc6a",
-        "revCount": 381,
+        "rev": "5c13df6c356a50c92a4ba408ec7ff09098de65da",
+        "revCount": 385,
         "type": "git",
         "url": "ssh://forgejo@git.kp2pml30.moe/ya/coder.git"
       },
