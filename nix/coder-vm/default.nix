@@ -14,6 +14,7 @@ let
   executor = "ai-executor";
   agents = "ai-agents";
   workers = map (i: "ai-${toString i}") (lib.range 1 cfg.workers);
+  containers = "/var/lib/containers-rootless";
 in
 {
   imports = [
@@ -138,6 +139,46 @@ in
         guest.port = 22;
       }
     ];
+
+    # Rootless podman for persistent agents, whose subordinate ids executor.nix sets. Their
+    # graphroots get a disk of their own: overlay can't stack on virtiofs, and /tmp is RAM
+    microvm.volumes = [
+      {
+        image = "containers.img";
+        label = "containers";
+        mountPoint = containers;
+        size = 32 * 1024;
+      }
+    ];
+    systemd.tmpfiles.settings.containers-rootless = lib.mapAttrs' (
+      _: user:
+      lib.nameValuePair "${containers}/${toString config.users.users.${user}.uid}" {
+        d = {
+          mode = "0700";
+          inherit user;
+          group = agents;
+        };
+      }
+    ) executorCfg.pinnedUnixUsers;
+    virtualisation.podman.enable = true;
+    virtualisation.containers = {
+      # pool workers have no dir here, so they pass their own `--root`
+      storage.settings.storage.rootless_storage_path = "${containers}/$UID";
+      # registry images and the agents' own; nothing from other transports
+      policy = {
+        default = [ { type = "reject"; } ];
+        transports =
+          let
+            accept = [ { type = "insecureAcceptAnything"; } ];
+          in
+          {
+            docker = lib.genAttrs [ "docker.io" "ghcr.io" "quay.io" ] (_: accept);
+          }
+          // lib.genAttrs [ "containers-storage" "oci" "oci-archive" "docker-archive" "dir" ] (_: {
+            "" = accept;
+          });
+      };
+    };
 
     environment.systemPackages = with pkgs; [
       curl
