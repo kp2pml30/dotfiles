@@ -5,6 +5,7 @@
 # personal
 kp2pml30 = 1000
 # AI user; primary group ai (gids.toml)
+infra-san = 1601
 violet = 1600
 
 # server

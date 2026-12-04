@@ -15,6 +15,9 @@ nanopi-m5-initrd = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIF17ijDjIQ6sFMISEJylqbf
 # nanopi-m5 sshd host key, pinned by vdsina's forgejo relay
 nanopi-m5-host = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOwNQCB9oTs9zqGnrM3x9Eo6wpjO/cD/io6kyGeQpg7J"
 
+# vdsina sshd host key, which git.kp2pml30.moe's ssh clients meet
+vdsina-host = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPFxvrTYuKdSgSSPgevBwtluocPr7+49gcrmf5twXFai"
+
 # vdsina's forgejo ssh relay, only reaches the dispatch command on nanopi-m5
 forgejo-relay = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDEW8Ez8XhlgadeFIV9fhUGEi19XupYHa5p8AHEj3MYc forgejo-relay"
 

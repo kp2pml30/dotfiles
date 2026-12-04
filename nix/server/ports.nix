@@ -109,6 +109,12 @@
       description = "First of the consecutive localhost Tor SOCKS ports, 1 per CoreDNS Tor path";
     };
 
+    ya-coder-git = lib.mkOption {
+      type = lib.types.int;
+      default = 8031;
+      description = "ya-coder harness git server, localhost; executors reach it through ssh forwards";
+    };
+
     dns-tor-doh = lib.mkOption {
       type = lib.types.int;
       default = 5350;
