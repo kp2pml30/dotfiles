@@ -30,6 +30,8 @@ in
     after = [ "run-secrets.mount" ];
     requires = [ "run-secrets.mount" ];
     unitConfig.ConditionPathExists = identity;
+    # A dependent's start job during the stop phase swallows a pending stop, leaving new secrets undecrypted
+    stopIfChanged = false;
 
     serviceConfig = {
       Type = "oneshot";
