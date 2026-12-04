@@ -18,6 +18,10 @@ let
     (inputs.self.nixosConfigurations.${name}.config.services.ya-coder-executor.homesGroup or null)
     != null
   ) (builtins.attrNames cfg.vms);
+  # Guests on the tailnet take their pre-auth key from this host's secrets
+  tailnet = lib.filter (
+    name: inputs.self.nixosConfigurations.${name}.config.kp2pml30.headscale-client.enable or false
+  ) (builtins.attrNames cfg.vms);
 
   # Egress filtering for `isolate`: the firewall owns 1 static chain per VM, and the VM's
   # unit jumps to it from its own cgroup, which xt_cgroup resolves only while it exists
@@ -169,7 +173,35 @@ in
     );
 
     systemd.services =
-      lib.genAttrs (map (name: "microvm@${name}") isolated) (
+      lib.listToAttrs (
+        map (
+          name:
+          let
+            v = vmLib name;
+            secret = "/run/secrets/headscale-preauth/${name}";
+          in
+          lib.nameValuePair "vm-tailnet-${name}" {
+            description = "Tailnet pre-auth key for MicroVM '${name}'";
+            # reruns on every VM start, since the guest deletes the key once enrolled; no Requires=, so
+            # a change here never restarts the VM
+            before = [ "microvm@${name}.service" ];
+            wantedBy = [ "microvm@${name}.service" ];
+            after = [ "decrypt-secrets.service" ];
+            wants = [ "decrypt-secrets.service" ];
+            serviceConfig.Type = "oneshot";
+            script = ''
+              set -euo pipefail
+              install -d -m 0700 -o root -g root ${v.tailnetDir} ${v.tailnetState}
+              if [ -s ${secret} ]; then
+                install -m 0600 -o root -g root ${secret} ${v.tailnetKey}
+              else
+                rm -f ${v.tailnetKey}
+              fi
+            '';
+          }
+        ) tailnet
+      )
+      // lib.genAttrs (map (name: "microvm@${name}") isolated) (
         unit:
         let
           name = lib.removePrefix "microvm@" unit;

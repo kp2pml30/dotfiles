@@ -10,6 +10,11 @@ name: rec {
 
   sshDir = "${workDir}/ssh";
   identityFile = "${sshDir}/id_ed25519";
+
+  # the host drops the guest's headscale pre-auth key here; tailscaled keeps its node identity beside it
+  tailnetDir = "${workDir}/tailnet";
+  tailnetKey = "${tailnetDir}/preauth";
+  tailnetState = "${tailnetDir}/state";
   knownHostsFile = "${sshDir}/known_hosts";
 
   # slirp gateway; qemu routes it to the host's loopback

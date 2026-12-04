@@ -9,7 +9,7 @@ let
 
   loginServer = "https://wg.kp2pml30.moe";
 
-  preauthFile = "/run/secrets/headscale-preauth/${cfg.id}";
+  inherit (cfg) preauthFile;
 in
 {
   options.kp2pml30.headscale-client = {
@@ -18,6 +18,11 @@ in
       type = lib.types.str;
       default = config.kp2pml30.short-hostname;
       description = "Host identifier; selects the encrypted preauth key at nix/secrets/data/headscale-preauth/<id>. Defaults to kp2pml30.short-hostname.";
+    };
+    preauthFile = lib.mkOption {
+      type = lib.types.str;
+      default = "/run/secrets/headscale-preauth/${cfg.id}";
+      description = "Pre-auth key used to enroll; without it the node stays logged out.";
     };
     ssh.enable = lib.mkEnableOption "tailscale SSH server on this node";
   };

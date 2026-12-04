@@ -20,6 +20,7 @@ in
     inputs.ya-coder.nixosModules.executor
     # pins persistent agents to their own workload users
     inputs.dotfiles-private.nixosModules.ya-coder-executor
+    ../headscale-client.nix
   ];
 
   options.kp2pml30.coder-vm = {
@@ -111,6 +112,23 @@ in
       ];
     };
     networking.firewall.allowedTCPPorts = [ 22 ];
+
+    # tag:ai comes with the key; executor VMs reach each other and nothing else
+    kp2pml30.headscale-client = {
+      enable = true;
+      preauthFile = vm.tailnetKey;
+    };
+    # a reusable key left on the share would let a guest root mint tag:ai nodes; the host recopies it each start
+    systemd.services.headscale-enroll.postStart = "rm -f ${vm.tailnetKey}";
+    # outside the share the node identity would change every boot
+    fileSystems."/var/lib/tailscale" = {
+      device = vm.tailnetState;
+      fsType = "none";
+      options = [
+        "bind"
+        "x-systemd.requires-mounts-for=${vm.workDir}"
+      ];
+    };
 
     microvm.forwardPorts = [
       {
