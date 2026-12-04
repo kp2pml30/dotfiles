@@ -1,7 +1,8 @@
 # Naming contract between the host module (./default.nix) and the guest module
 # (./guest.nix). The work dir must resolve to the same absolute path on both
 # sides: nix records indirect GC roots by the absolute path of the result
-# symlink, and the host is the one who later resolves them.
+# symlink, and the host is the one who later resolves them. Links outside the
+# share, e.g. in the guest's /tmp, root nothing on the host.
 name: rec {
   workDir = "/vms/${name}";
   homeDir = "${workDir}/home";

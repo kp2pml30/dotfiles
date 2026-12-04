@@ -166,7 +166,7 @@ in
         isSystemUser = true;
         group = "vm-builders";
         extraGroups = lib.optional (lib.elem name traversing) "vm-homes";
-        # ssh-ng runs `nix daemon --stdio`, which needs a real shell
+        # sshd runs the forced `nix daemon --stdio` through it, so it needs a real shell
         shell = pkgs.bashInteractive;
         description = "Untrusted nix-daemon client for MicroVM ${name}";
       }
