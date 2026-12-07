@@ -127,6 +127,12 @@
       description = "First of the consecutive localhost dnscrypt-proxy listeners, 1 per CoreDNS Tor path";
     };
 
+    ya-coder-metrics = lib.mkOption {
+      type = lib.types.int;
+      default = 8033;
+      description = "ya-coder harness Prometheus metrics, localhost";
+    };
+
     grafana = lib.mkOption {
       type = lib.types.int;
       default = 8032;
