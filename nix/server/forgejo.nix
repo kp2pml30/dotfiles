@@ -96,16 +96,22 @@ lib.mkMerge [
         ];
         # Bare `uses: owner/action` resolves here, not to data.forgejo.org
         actions.DEFAULT_ACTIONS_URL = "self";
+        # Tailnet and local only: the public vhost hides it
+        metrics.ENABLED = true;
       };
     };
   })
 
   (lib.mkIf (cfg.forgejo && cfg.tunnel == "host") {
-    services.nginx.virtualHosts.${fqdn}.locations."/" = {
-      proxyPass = "http://127.0.0.1:${toString ports.forgejo}";
-      proxyWebsockets = true;
-      # LFS objects and HTTPS pushes
-      extraConfig = "client_max_body_size 0;";
+    services.nginx.virtualHosts.${fqdn}.locations = {
+      "/" = {
+        proxyPass = "http://127.0.0.1:${toString ports.forgejo}";
+        proxyWebsockets = true;
+        # LFS objects and HTTPS pushes
+        extraConfig = "client_max_body_size 0;";
+      };
+      # Forgejo strips trailing slashes; "metrics" is a reserved username, so no repo path matches
+      "~ ^/metrics(/|$)".return = "404";
     };
 
     # Every relayed session comes from vdsina; a ban would cut off all git ssh

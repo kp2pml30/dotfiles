@@ -38,6 +38,8 @@ in
     };
 
     nora = lib.mkEnableOption "nora package cache for the tailnet";
+    grafana = lib.mkEnableOption "grafana over a local prometheus, for the tailnet";
+    prometheus = lib.mkEnableOption "prometheus over this host's local exporters";
 
     dns = lib.mkEnableOption "";
     nix-cache = lib.mkEnableOption "";
@@ -71,6 +73,8 @@ in
     ./ingress.nix
     ./forgejo.nix
     ./nora.nix
+    ./grafana.nix
+    ./prometheus.nix
     ./hooks.nix
     ./dns.nix
     ./nix-cache.nix

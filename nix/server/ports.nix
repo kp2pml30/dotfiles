@@ -23,6 +23,12 @@
       description = "CoreDNS HTTPS interface port";
     };
 
+    coredns-metrics = lib.mkOption {
+      type = lib.types.int;
+      default = 8004;
+      description = "CoreDNS Prometheus metrics, localhost";
+    };
+
     nora = lib.mkOption {
       type = lib.types.int;
       default = (import ../nora/common.nix).port;
@@ -119,6 +125,24 @@
       type = lib.types.int;
       default = 5350;
       description = "First of the consecutive localhost dnscrypt-proxy listeners, 1 per CoreDNS Tor path";
+    };
+
+    grafana = lib.mkOption {
+      type = lib.types.int;
+      default = 8032;
+      description = "Grafana (tailnet)";
+    };
+
+    prometheus = lib.mkOption {
+      type = lib.types.int;
+      default = 9090;
+      description = "Prometheus; localhost, on vdsina its tunnel address";
+    };
+
+    prometheus-node = lib.mkOption {
+      type = lib.types.int;
+      default = 9100;
+      description = "Prometheus node exporter, localhost";
     };
   };
 }

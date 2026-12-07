@@ -14,6 +14,8 @@ let
   ports = config.kp2pml30.server.ports;
 
   hostname = cfg.hostname;
+  # Not on the DoT/DoH blocks: they forward to :53, which counts their queries already
+  metrics = "prometheus 127.0.0.1:${toString ports.coredns-metrics}";
 
   relName =
     fullAddr:
@@ -132,6 +134,7 @@ lib.mkIf cfg.nginx {
   services.coredns.config = ''
     ${hostname} {
       file ${zoneFile}
+      ${metrics}
     }
 
     # Tor paths in order, then Cloudflare directly while all of them are down.
@@ -146,6 +149,7 @@ lib.mkIf cfg.nginx {
         max_fails 1
       }
       ${cacheConfig ""}
+      ${metrics}
     }
 
     # Everyone asks for these, so they skip Tor. dns-warm reads them every minute, so
@@ -159,6 +163,7 @@ lib.mkIf cfg.nginx {
         success 9984 3600 900
         denial 9984 3600 900
       ''}
+      ${metrics}
     }
 
     tls://.:853 {

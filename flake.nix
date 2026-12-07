@@ -281,6 +281,7 @@
                 nix-cache = true;
                 xray = true;
                 headscale = true;
+                prometheus = true;
                 mail-relay = true;
                 tunnel = "relay";
               };
@@ -532,6 +533,7 @@
                 tunnel = "host";
                 forgejo = true;
                 nora = true;
+                grafana = true;
                 hooks = true;
               };
               kp2pml30.nora-client.enable = true;

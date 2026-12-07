@@ -96,6 +96,8 @@ in
         };
         gui = {
           address = "127.0.0.1:8384";
+          # Keeps prometheus scraping should the GUI ever get a password
+          metricsWithoutAuth = true;
         };
       };
     };
