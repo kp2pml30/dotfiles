@@ -40,6 +40,7 @@ in
     nora = lib.mkEnableOption "nora package cache for the tailnet";
     grafana = lib.mkEnableOption "grafana over a local prometheus, for the tailnet";
     prometheus = lib.mkEnableOption "prometheus over this host's local exporters";
+    minecraft = lib.mkEnableOption "Paper server in a container, its own tag:public-server tailnet node";
 
     dns = lib.mkEnableOption "";
     nix-cache = lib.mkEnableOption "";
@@ -80,6 +81,7 @@ in
     ./nix-cache.nix
     ./xray.nix
     ./headscale.nix
+    ./minecraft.nix
     ./mail/relay.nix
     ./secrets.nix
     ./firewall.nix

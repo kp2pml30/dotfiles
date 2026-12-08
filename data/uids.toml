@@ -33,6 +33,8 @@ virtualMail = 1400
 hooks = 1410
 # webmail (nanopi-m5)
 roundcube = 1420
+# minecraft container (nanopi-m5); owns the bind-mounted world on the host too
+minecraft = 1430
 
 # ya-coder executor VMs (coder-nanopi, coder-mini): 1 workload user per agent, then the daemon
 ai-1 = 1611

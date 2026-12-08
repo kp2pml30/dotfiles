@@ -8,6 +8,62 @@
 let
   cfg = config.kp2pml30.server;
   ports = config.kp2pml30.server.ports;
+
+  # Tagged nodes stop counting as their user's, so `kp2pml30@` means untagged personal devices
+  policy = {
+    groups."group:friends" = [ "nh5@" ];
+    tagOwners = lib.genAttrs [
+      "tag:admin"
+      "tag:server"
+      "tag:initrd"
+      "tag:public-server"
+      # ya-coder executor VMs
+      "tag:ai"
+    ] (_: [ "${cfg.username}@" ]);
+    hosts.vdsina = "${data.network.tailnet.vdsina}/128";
+    acls = map (rule: { action = "accept"; } // rule) [
+      {
+        src = [ "tag:admin" ];
+        dst = [ "*:*" ];
+      }
+      {
+        src = [ "${cfg.username}@" ];
+        dst = [
+          "tag:server:*"
+          "tag:public-server:*"
+          "tag:admin:${toString syncthingPort}"
+        ];
+      }
+      {
+        src = [ "tag:server" ];
+        dst = [
+          "tag:server:*"
+          "tag:admin:${toString syncthingPort}"
+          # nanopi-m5's ya-coder harness drives the coder-mini executor
+          "tag:admin:${toString coderMiniSshPort}"
+        ];
+      }
+      {
+        src = [ "tag:ai" ];
+        dst = [
+          "tag:ai:*"
+          # their MagicDNS forwards here first
+          "vdsina:53"
+        ];
+      }
+      {
+        src = [ "group:friends" ];
+        dst = [
+          "tag:public-server:*"
+          # their MagicDNS forwards here first
+          "vdsina:53"
+        ];
+      }
+    ];
+  };
+  syncthingPort = 22000;
+  # coder-mini's kp2pml30.coder-vm.sshPort; vdsina doesn't evaluate the VM to read it
+  coderMiniSshPort = 2222;
 in
 lib.mkIf cfg.headscale {
   services.headscale = {
@@ -59,11 +115,16 @@ lib.mkIf cfg.headscale {
       };
 
       logtail.enabled = false;
+
+      policy = {
+        mode = "file";
+        path = pkgs.writeText "headscale-policy.json" (builtins.toJSON policy);
+      };
     };
   };
 
   # Idempotently ensure the primary user exists. Pre-auth keys are minted
-  # manually via `headscale preauthkeys create -u kp2pml30 --reusable` and
+  # manually via `headscale preauthkeys create --reusable --tags tag:<role>` and
   # stored encrypted at nix/secrets/data/headscale-preauth/<id>.
   systemd.services.headscale-bootstrap = {
     description = "Ensure headscale users exist";

@@ -11,6 +11,7 @@ coredns = 989
 forgejo = 992
 hooks = 1410
 knot-resolver = 1402
+minecraft = 1430
 postfix-tlspol = 1403
 redis-rspamd = 1401
 roundcube = 1420
