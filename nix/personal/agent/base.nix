@@ -44,21 +44,6 @@ let
       -L "$dir/sock:${harnessSocket}" ${cfg.username}@nanopi-m5.ts.kp2pml30.moe
     ${lib.getExe yaClient} coder --socket "$dir/sock" "$@"
   '';
-  # The Codex weekly window, read with dsh's Codex credentials
-  codexUsage = pkgs.writeShellApplication {
-    name = "codex-usage";
-    runtimeInputs = [
-      pkgs.curl
-      pkgs.jq
-    ];
-    text = ''
-      creds=~/.dsh/dsh-auth/credentials.json
-      curl -sf -m 20 https://chatgpt.com/backend-api/wham/usage \
-        -H "Authorization: Bearer $(jq -r '.providers["openai-codex"].access' "$creds")" \
-        -H "ChatGPT-Account-Id: $(jq -r '.providers["openai-codex"].accountId' "$creds")" |
-        jq -er '.rate_limit.primary_window | "codex week \(.used_percent)% resets in \(.reset_after_seconds/3600|floor)h"'
-    '';
-  };
 in
 {
   config = lib.mkIf cfg.agent.enable {
@@ -80,7 +65,6 @@ in
       yq
       yaClient
       yaTui
-      codexUsage
     ];
 
     home-manager.users.${cfg.username} =

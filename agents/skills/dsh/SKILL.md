@@ -67,11 +67,19 @@ echo "exit=$?"; jq -r 'select(.type=="final").text' "$L.jsonl"
 |`thinking`, `text`|`text`|
 |`tool_call`|`callId`, `tool`, `input`|
 |`tool_result`|`callId`, `status` (`completed` / `error`), `result`|
-|`final`|`text`, never truncated — the answer|
+|`final`|`text`, never truncated — the last assistant message only|
 |`error`|`message`; runner failure, no `final` follows|
 
 Other strings are capped at 8 KiB. Exit `0` iff `turn_end.reason.kind == "completed"`; an in-turn failure still
 emits `final`, so check the exit code.
+
+A long answer split over several messages loses its start in `final`, and the earlier `text` events are capped. Read
+the whole reply from the session log (see *Sessions*):
+
+```bash
+zstdcat ~/.dsh/sessions/*/"$(jq -r 'select(.type=="session").sessionId' "$L.jsonl")"/session.v4.jsonl.zstd |
+	jq -r 'select(.type=="assistant/message") | .data.message.content[]? | select(.type=="text") | .text'
+```
 
 Useful filters:
 
@@ -302,3 +310,6 @@ Each open chat listens on a Unix socket. One-way: you send, then read the reply 
 
 About 9-11k input tokens of base prompt per session, even for a 1-word answer. Batch related questions into 1 run, or
 keep 1 ACP session so later turns hit the cache.
+
+**Weekly usage:** `codex-usage.sh` in this skill's directory prints `codex week N% resets in Hh`, read from the ChatGPT
+backend with the dsh Codex credentials. Needs `curl` and `jq`. Check it before delegating when the user set a Codex cap
