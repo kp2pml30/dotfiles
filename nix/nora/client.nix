@@ -3,12 +3,12 @@
   options,
   lib,
   pkgs,
+  data,
   ...
 }:
 let
   cfg = config.kp2pml30.nora-client;
   toml = pkgs.formats.toml { };
-  host = lib.head (lib.splitString ":" (lib.removePrefix "http://" cfg.url));
 
   # Configs here are linked only while nora is up; tools skip the dangling links otherwise
   runDir = "/run/nora-client";
@@ -22,8 +22,6 @@ let
     "pip.conf" = pkgs.writeText "pip.conf" ''
       [global]
       index-url = ${cfg.url}/simple/
-      # pip ignores plain-http indexes otherwise
-      trusted-host = ${host}
     '';
   };
   forConfigs = f: lib.concatMapStrings f (lib.attrNames configs);
@@ -33,7 +31,7 @@ in
     enable = lib.mkEnableOption "fetching packages through nora with cargo, go, pip and pnpm";
     url = lib.mkOption {
       type = lib.types.str;
-      default = (import ./common.nix).url;
+      default = "https://${data.network.tailnet-services.nora.fqdn}";
     };
     cargoUsers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -60,6 +58,7 @@ in
           "tailscaled.service"
           "headscale-enroll.service"
           "nora.service"
+          "nginx.service"
         ];
         path = [ pkgs.curl ];
         serviceConfig = {

@@ -81,6 +81,7 @@ lib.mkMerge [
         server = {
           DOMAIN = fqdn;
           ROOT_URL = "https://${fqdn}/";
+          HTTP_ADDR = "127.0.0.1";
           HTTP_PORT = ports.forgejo;
         };
         service.DISABLE_REGISTRATION = true;
@@ -96,7 +97,7 @@ lib.mkMerge [
         ];
         # Bare `uses: owner/action` resolves here, not to data.forgejo.org
         actions.DEFAULT_ACTIONS_URL = "self";
-        # Tailnet and local only: the public vhost hides it
+        # Local only: the public vhost hides it
         metrics.ENABLED = true;
       };
     };

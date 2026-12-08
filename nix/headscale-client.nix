@@ -34,6 +34,8 @@ in
     };
 
     networking.firewall.trustedInterfaces = [ config.services.tailscale.interfaceName ];
+    # Services bound to the tailnet address may start before tailscaled brings it up
+    boot.kernel.sysctl."net.ipv6.ip_nonlocal_bind" = 1;
 
     # Enrolls the node against headscale on first boot (and re-enrolls if the
     # tailscaled state is wiped). Idempotent: bails out when the local backend

@@ -31,9 +31,8 @@
 
     nora = lib.mkOption {
       type = lib.types.int;
-      default = (import ../nora/common.nix).port;
-      readOnly = true;
-      description = "NORA package cache (tailnet); clients take it from nix/nora/common.nix";
+      default = 8030;
+      description = "NORA package cache, localhost behind the tailnet nginx";
     };
 
     # Available ports for new services
@@ -109,6 +108,12 @@
       description = "nanopi-m5 lego HTTP-01 listener, reached from vdsina nginx over the tunnel";
     };
 
+    tailnet-acme = lib.mkOption {
+      type = lib.types.int;
+      default = 8405;
+      description = "nanopi-m5 lego HTTP-01 listener for the tailnet-services certificate, over the tunnel";
+    };
+
     dns-tor-socks = lib.mkOption {
       type = lib.types.int;
       default = 9150;
@@ -136,7 +141,7 @@
     grafana = lib.mkOption {
       type = lib.types.int;
       default = 8032;
-      description = "Grafana (tailnet)";
+      description = "Grafana, localhost behind the tailnet nginx";
     };
 
     prometheus = lib.mkOption {

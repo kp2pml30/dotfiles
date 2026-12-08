@@ -44,5 +44,15 @@ toml
 // {
   network = network // {
     addresses = lib.mapAttrs (name: a: a // { inherit (machine name a) ipv4 ipv6; }) network.addresses;
+    tailnet-services = lib.mapAttrs (
+      name: s:
+      s
+      // {
+        fqdn = "${name}.${network.tailnet-domain}";
+        ipv6 =
+          network.tailnet.${s.machine}
+            or (throw "data/network.toml: tailnet service ${name} names unknown machine ${s.machine}");
+      }
+    ) network.tailnet-services;
   };
 }

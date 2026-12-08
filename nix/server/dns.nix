@@ -24,10 +24,16 @@ let
     in
     if stripped == fullAddr then "@" else stripped;
 
-  domainEntries = lib.mapAttrsToList (_: v: {
-    name = relName v.fqdn;
-    inherit (v) ipv4 ipv6;
-  }) data.network.addresses;
+  domainEntries =
+    lib.mapAttrsToList (_: v: {
+      name = relName v.fqdn;
+      inherit (v) ipv4 ipv6;
+    }) data.network.addresses
+    # vdsina relays their HTTP-01 challenges; MagicDNS overrides them on the tailnet
+    ++ lib.mapAttrsToList (_: v: {
+      name = relName v.fqdn;
+      inherit (data.network.machines.vdsina) ipv4 ipv6;
+    }) data.network.tailnet-services;
 
   zoneRecords = lib.concatMapStringsSep "\n" (
     e:

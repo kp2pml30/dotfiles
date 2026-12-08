@@ -71,10 +71,9 @@ in
       services.nginx = {
         enable = true;
         recommendedProxySettings = true;
-        # Bound everywhere so the tunnel may come up later; only it is let through
         defaultListen = [
           {
-            addr = "0.0.0.0";
+            addr = tun.nanopi-m5.ipv4;
             port = ports.ingress-http;
           }
         ];
@@ -84,6 +83,8 @@ in
         };
       };
 
+      # nginx may start before the tunnel brings its address up
+      boot.kernel.sysctl."net.ipv4.ip_nonlocal_bind" = 1;
       networking.firewall.interfaces.${tun.interface}.allowedTCPPorts = [ ports.ingress-http ];
     })
   ];

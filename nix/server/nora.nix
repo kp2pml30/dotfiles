@@ -3,11 +3,11 @@
   lib,
   pkgs,
   inputs,
+  data,
   ...
 }:
 let
   cfg = config.kp2pml30.server;
-  nora = import ../nora/common.nix;
   package = pkgs.callPackage ../nora/package.nix {
     src = inputs.nora;
     nocargo = inputs.nocargo.lib.${pkgs.stdenv.hostPlatform.system};
@@ -15,11 +15,10 @@ let
   stateDir = "/var/lib/nora";
 
   configFile = (pkgs.formats.toml { }).generate "nora.toml" {
-    # Not opened in the firewall: reachable over the trusted tailnet only
     server = {
-      host = "::";
+      host = "127.0.0.1";
       port = cfg.ports.nora;
-      public_url = nora.url;
+      public_url = "https://${data.network.tailnet-services.nora.fqdn}";
     };
     storage.path = stateDir;
     # No users, so nothing can be published: a pure pull-through cache
@@ -52,6 +51,8 @@ let
 in
 {
   config = lib.mkIf cfg.nora {
+    kp2pml30.server.tailnet-services.nora = cfg.ports.nora;
+
     systemd.services.nora = {
       description = "NORA package cache";
       wantedBy = [ "multi-user.target" ];

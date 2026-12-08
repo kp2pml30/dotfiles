@@ -82,6 +82,7 @@ in
     ./xray.nix
     ./headscale.nix
     ./minecraft.nix
+    ./tailnet-services.nix
     ./mail/relay.nix
     ./secrets.nix
     ./firewall.nix

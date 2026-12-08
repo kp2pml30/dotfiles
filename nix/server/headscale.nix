@@ -20,7 +20,7 @@ let
       # ya-coder executor VMs
       "tag:ai"
     ] (_: [ "${cfg.username}@" ]);
-    hosts.vdsina = "${data.network.tailnet.vdsina}/128";
+    hosts = lib.mapAttrs (_: ip: "${ip}/128") data.network.tailnet;
     acls = map (rule: { action = "accept"; } // rule) [
       {
         src = [ "tag:admin" ];
@@ -29,7 +29,9 @@ let
       {
         src = [ "${cfg.username}@" ];
         dst = [
-          "tag:server:*"
+          "vdsina:*"
+          # ssh, tailnet-services and webmail, mail clients, syncthing
+          "nanopi-m5:22,443,465,993,4190,${toString syncthingPort}"
           "tag:public-server:*"
           "tag:admin:${toString syncthingPort}"
         ];
@@ -85,7 +87,7 @@ lib.mkIf cfg.headscale {
         magic_dns = true;
         # Must be disjoint from server_url's hostname (wg.${cfg.hostname});
         # headscale refuses to start otherwise. Resolved only via MagicDNS.
-        base_domain = "ts.${cfg.hostname}";
+        base_domain = data.network.tailnet-domain;
         # vdsina's CoreDNS first; MagicDNS falls back to the rest
         nameservers.global = [
           data.network.tailnet.vdsina
@@ -93,11 +95,17 @@ lib.mkIf cfg.headscale {
           "9.9.9.9"
         ];
         # Mail clients reach nanopi-m5 directly; publicly mail. only takes delivery
-        extra_records = lib.optional cfg.mail-relay {
-          name = (import ./mail/common.nix data).fqdn;
-          type = "AAAA";
-          value = data.network.tailnet.nanopi-m5;
-        };
+        extra_records =
+          lib.optional cfg.mail-relay {
+            name = (import ./mail/common.nix data).fqdn;
+            type = "AAAA";
+            value = data.network.tailnet.nanopi-m5;
+          }
+          ++ lib.mapAttrsToList (_: s: {
+            name = s.fqdn;
+            type = "AAAA";
+            value = s.ipv6;
+          }) data.network.tailnet-services;
       };
 
       derp = {

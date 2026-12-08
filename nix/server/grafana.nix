@@ -8,7 +8,7 @@ let
   cfg = config.kp2pml30.server;
   inherit (cfg) ports;
   tun = data.network.tunnel;
-  fqdn = "${config.kp2pml30.short-hostname}.ts.kp2pml30.moe";
+  inherit (data.network.tailnet-services.grafana) fqdn;
   dataDir = config.services.grafana.dataDir;
   secretKey = "${dataDir}/secret-key";
   adminPassword = "${dataDir}/admin-password";
@@ -16,16 +16,16 @@ in
 {
   config = lib.mkIf cfg.grafana {
     kp2pml30.server.prometheus = true;
+    kp2pml30.server.tailnet-services.grafana = ports.grafana;
 
     services.grafana = {
       enable = true;
       settings = {
-        # Not opened in the firewall: reachable over the trusted tailnet only
         server = {
-          http_addr = "::";
+          http_addr = "127.0.0.1";
           http_port = ports.grafana;
           domain = fqdn;
-          root_url = "http://${fqdn}:${toString ports.grafana}/";
+          root_url = "https://${fqdn}/";
         };
         security = {
           secret_key = "$__file{${secretKey}}";

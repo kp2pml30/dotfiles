@@ -37,8 +37,7 @@ in
     '';
   };
 
-  # Nothing else on this host takes 443, which nix/server/firewall.nix opens on every interface
-  boot.kernel.sysctl."net.ipv6.ip_nonlocal_bind" = 1;
+  # nix/server/firewall.nix opens 443 on every interface
   services.nginx.virtualHosts.${fqdn} = {
     enableACME = false;
     useACMEHost = fqdn;

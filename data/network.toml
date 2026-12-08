@@ -1,5 +1,8 @@
 # Public addresses name their machine; nix/data.nix fills in its IPs.
 
+# headscale's MagicDNS base domain
+tailnet-domain = "ts.kp2pml30.moe"
+
 [machines.vdsina]
 ipv4 = "146.103.126.11"
 ipv6 = "2a14:1e00:3:44d::1"
@@ -36,3 +39,9 @@ wg-pub = "DqPfo4l6RfJo8vmXQJB2ouO4XXMkTWhXrklbxZfL1SI="
 [tailnet]
 nanopi-m5 = "fd7a:115c:a1e0::3"
 vdsina = "fd7a:115c:a1e0::2"
+
+# Tailnet-only HTTPS on their machine's nginx at <name>.<tailnet-domain>. Publicly the name
+# resolves to vdsina, which only relays the certificate's HTTP-01 challenge
+[tailnet-services]
+grafana = { machine = "nanopi-m5" }
+nora = { machine = "nanopi-m5" }
