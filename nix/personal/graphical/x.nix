@@ -152,6 +152,15 @@ lib.mkIf cfg.xserver {
     excludePackages = lib.optionals (!cfg.kitty) [
       pkgs.xterm
     ];
+    # minutes of idle before the X screensaver fires, which xss-lock turns into a lock
+    serverFlagsSection = ''
+      Option "BlankTime" "60"
+    '';
+  };
+
+  programs.xss-lock = {
+    enable = true;
+    lockerCommand = "${pkgs.xsecurelock}/bin/xsecurelock";
   };
 
   i18n.inputMethod = {
