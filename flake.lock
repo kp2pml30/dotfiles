@@ -153,11 +153,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796993794,
-        "narHash": "sha256-iodrGQ9kM3Htvr6B+K0xSJ7WQTXwbm+TkPoyRqiU9PM=",
+        "lastModified": 1797004057,
+        "narHash": "sha256-Qk565Z0X7mn7OzqH+fBBygIeeIb7eud7RCxjyxiadGI=",
         "ref": "refs/heads/main",
-        "rev": "28773f67db3d1749c5a4dcca6e8ab944af6f0a65",
-        "revCount": 38,
+        "rev": "e0475896c3117618fe2c45145465bcc39aeac7d9",
+        "revCount": 39,
         "type": "git",
         "url": "ssh://forgejo@git.kp2pml30.moe/kp2pml30/dotfiles-private.git"
       },
