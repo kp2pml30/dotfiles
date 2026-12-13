@@ -353,7 +353,6 @@
                 agent.enable = true;
                 agent.local = true;
                 sync-files.enable = true;
-                damn-rust.enable = true;
                 nora-client.enable = true;
 
                 qemu = true;
