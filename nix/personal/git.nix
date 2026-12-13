@@ -27,6 +27,11 @@ in
       branch.sort = "-committerdate";
       # replay conflict resolutions when the same branch is rebased again
       rerere.enabled = true;
+      # SSH only: an HTTP(S) remote fails instead of popping up a credential prompt
+      protocol = {
+        http.allow = "never";
+        https.allow = "never";
+      };
     };
   };
 }
