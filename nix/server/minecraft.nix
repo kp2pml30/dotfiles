@@ -82,6 +82,8 @@ lib.mkIf cfg.minecraft {
           inherit dataDir;
           jvmOpts = "-Xms1G -Xmx4G";
         };
+        # Paper fchowns its own files; the module's "~@chown" kills it with SIGSYS
+        systemd.services.minecraft-server.serviceConfig.SystemCallFilter = lib.mkAfter [ "@chown" ];
         users.users.minecraft.uid = data.uids.minecraft;
         users.groups.minecraft.gid = data.gids.minecraft;
       };
