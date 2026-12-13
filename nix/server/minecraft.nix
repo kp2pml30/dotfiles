@@ -82,8 +82,11 @@ lib.mkIf cfg.minecraft {
           inherit dataDir;
           jvmOpts = "-Xms1G -Xmx4G";
         };
-        # Paper fchowns its own files; the module's "~@chown" kills it with SIGSYS
-        systemd.services.minecraft-server.serviceConfig.SystemCallFilter = lib.mkAfter [ "@chown" ];
+        # Paper fchowns its own files; other filtered syscalls (spark's perf_event_open) fail instead of SIGSYS
+        systemd.services.minecraft-server.serviceConfig = {
+          SystemCallFilter = lib.mkAfter [ "@chown" ];
+          SystemCallErrorNumber = "EPERM";
+        };
         users.users.minecraft.uid = data.uids.minecraft;
         users.groups.minecraft.gid = data.gids.minecraft;
       };
