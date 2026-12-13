@@ -12,10 +12,21 @@
     ./nvidia.nix
   ];
 
-  fileSystems."/" = {
-    device = "/dev/disk/by-uuid/1ec7bbd6-cb83-427a-a901-d5fb7a4ef3ba";
-    fsType = "ext4";
-  };
+  # `/` and friends come from kp2pml30.zfs.datasets; pool flags as in the nanopi README
+  kp2pml30.zfs.enable = true;
+
+  # ESP is 512M and every generation costs a kernel + a zfs initrd on it
+  boot.loader.grub.configurationLimit = 5;
+
+  # Pre-zfs system on nvme0n1p5, kernel and initrd copied to the ESP by hand.
+  # Drop together with p5.
+  boot.loader.grub.extraEntries = ''
+    menuentry "NixOS on ext4 (pre-zfs)" {
+      search --no-floppy --fs-uuid --set=root B19C-E7B1
+      linux /ext4-fallback/bzImage init=/nix/store/z2m809brrvampz5zf5ayah8iqwl4awcf-nixos-system-kp2pml30-personal-pc-27.05.20261209.a349d4b/init pcie_aspm=off root=fstab loglevel=4 lsm=landlock,yama,bpf
+      initrd /ext4-fallback/initrd
+    }
+  '';
 
   fileSystems."/boot" = {
     device = "/dev/disk/by-uuid/B19C-E7B1";
