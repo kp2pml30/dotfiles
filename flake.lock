@@ -98,13 +98,13 @@
     "codex-models": {
       "flake": false,
       "locked": {
-        "narHash": "sha256-KiSb7giIsElIuancFoabwPeEuPdtvbyenwmTQQzZh3k=",
+        "narHash": "sha256-eSaNkrWHlFcSdgGMerhD2hBa5MqM/VLxMxwN2YboZqc=",
         "type": "file",
-        "url": "https://raw.githubusercontent.com/openai/codex/rust-v0.172.0/codex-rs/models-manager/models.json"
+        "url": "https://raw.githubusercontent.com/openai/codex/refs/heads/main/codex-rs/models-manager/models.json"
       },
       "original": {
         "type": "file",
-        "url": "https://raw.githubusercontent.com/openai/codex/rust-v0.172.0/codex-rs/models-manager/models.json"
+        "url": "https://raw.githubusercontent.com/openai/codex/refs/heads/main/codex-rs/models-manager/models.json"
       }
     },
     "deficient": {
@@ -153,11 +153,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797005666,
-        "narHash": "sha256-NWD+PNmUgTKUxICNCzXoH6ZlIZB9TbDU34B/zZBZKiw=",
+        "lastModified": 1797137432,
+        "narHash": "sha256-cWBFyQd4+ICFaXyKkvAhX5Y/GmWMhsvNw4KxeHM9a3k=",
         "ref": "refs/heads/main",
-        "rev": "a01293e8fdc7afb736183b5395c50b5ab20d8fbb",
-        "revCount": 41,
+        "rev": "761d27af433ef0ee2648d8184bd3767156324852",
+        "revCount": 42,
         "type": "git",
         "url": "ssh://forgejo@git.kp2pml30.moe/kp2pml30/dotfiles-private.git"
       },

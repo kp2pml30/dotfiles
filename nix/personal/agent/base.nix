@@ -15,6 +15,7 @@ let
   # machine-local, unmanaged tail of the ChatGPT desktop prompt; stitched in by reference so
   # it stays writable and out of the repo
   codexLocal = "${config.users.users.${cfg.username}.home}/.codex/LOCAL.md";
+  claudeTmp = "/var/tmp/claude-${cfg.username}";
 
   text-to-prompt-part =
     path: t:
@@ -47,6 +48,12 @@ let
 in
 {
   config = lib.mkIf cfg.agent.enable {
+    # Scratchpads on disk, not the RAM-backed /tmp; `D` empties it at boot
+    systemd.tmpfiles.rules = [
+      "D ${claudeTmp} 0700 ${cfg.username} ${config.users.users.${cfg.username}.group} -"
+    ];
+    environment.variables.CLAUDE_CODE_TMPDIR = claudeTmp;
+
     environment.systemPackages = with pkgs; [
       claude-code
       rtk

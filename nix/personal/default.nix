@@ -104,6 +104,9 @@ in
       HandleLidSwitch = "hibernate";
     };
 
+    # Lets tailscale route only the tailnet domain to MagicDNS instead of rewriting resolv.conf
+    services.resolved.enable = true;
+
     services.pcscd = {
       enable = true;
     };

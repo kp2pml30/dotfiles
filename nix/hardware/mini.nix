@@ -74,6 +74,10 @@
   boot.kernelPackages = pkgs.linuxPackages_latest;
   boot.kernelParams = [ "pcie_aspm=off" ];
   boot.kernelModules = [ "kvm-amd" ];
+  # AX210 firmware 89 hangs TX queues ("Queue N is stuck") under the default power-save scheme
+  boot.extraModprobeConfig = ''
+    options iwlmvm power_scheme=1
+  '';
 
   # the RTL9210B bridge behind /mnt/g stops answering after an idle period and
   # then fails to re-enumerate: keep it and its 0bda:0432 hub out of runtime
