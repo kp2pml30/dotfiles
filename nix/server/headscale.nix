@@ -49,6 +49,11 @@ let
         ];
       }
       {
+        # the ya-coder harness uses mini's Ollama for the free tier and embeddings
+        src = [ "nanopi-m5" ];
+        dst = [ "tag:admin:${toString ollamaPort}" ];
+      }
+      {
         src = [ "tag:ai" ];
         dst = [
           "tag:ai:*"
@@ -69,6 +74,8 @@ let
   syncthingPort = 22000;
   # coder-mini's kp2pml30.coder-vm.sshPort; vdsina doesn't evaluate the VM to read it
   coderMiniSshPort = 2222;
+  # mini's services.ollama.port
+  ollamaPort = 11434;
 in
 lib.mkIf cfg.headscale {
   services.headscale = {
