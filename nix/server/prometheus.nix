@@ -42,7 +42,16 @@ in
                 // lib.optionalAttrs config.kp2pml30.sync-files.enable {
                   syncthing = config.services.syncthing.settings.gui.address;
                 }
-              );
+              )
+            # the headscale ACL lets only nanopi-m5 reach mini; mini's own Prometheus collects GPU and model metrics
+            ++ lib.optional (config.kp2pml30.short-hostname == "nanopi-m5") {
+              job_name = "mini";
+              metrics_path = "/federate";
+              params."match[]" = [ ''{job=~".+"}'' ];
+              honor_labels = true;
+              scrape_interval = "15s";
+              static_configs = [ { targets = [ "[${data.network.tailnet.mini}]:80" ]; } ];
+            };
         };
       }
 

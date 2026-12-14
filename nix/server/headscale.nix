@@ -49,9 +49,9 @@ let
         ];
       }
       {
-        # the ya-coder harness uses mini's Ollama for the free tier and embeddings
+        # the ya-coder harness uses mini's local models, and Prometheus federates mini's metrics
         src = [ "nanopi-m5" ];
-        dst = [ "tag:admin:${toString ollamaPort}" ];
+        dst = [ "tag:admin:${toString miniHttpPort}" ];
       }
       {
         src = [ "tag:ai" ];
@@ -74,8 +74,8 @@ let
   syncthingPort = 22000;
   # coder-mini's kp2pml30.coder-vm.sshPort; vdsina doesn't evaluate the VM to read it
   coderMiniSshPort = 2222;
-  # mini's services.ollama.port
-  ollamaPort = 11434;
+  # mini's nginx, ports.http in nix/personal/agent/local.nix
+  miniHttpPort = 80;
 in
 lib.mkIf cfg.headscale {
   services.headscale = {

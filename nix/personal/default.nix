@@ -24,7 +24,7 @@ in
     xserver = lib.mkEnableOption "";
     agent = {
       enable = lib.mkEnableOption "";
-      local = lib.mkEnableOption "heavy weight local-only agent features (e.g. Ollama)";
+      local = lib.mkEnableOption "heavy weight local-only agent features (e.g. local models)";
       chatgpt = lib.mkEnableOption "ChatGPT desktop";
     };
     vscode = lib.mkEnableOption "";
