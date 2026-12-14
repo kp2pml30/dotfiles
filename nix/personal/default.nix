@@ -15,6 +15,12 @@ in
       type = lib.types.str;
       default = "kp2pml30";
     };
+    subUsers = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ ];
+      example = [ "games" ];
+      description = "Suffixes of `<username>-<suffix>` accounts the main user may sudo into without a password";
+    };
     xserver = lib.mkEnableOption "";
     agent = {
       enable = lib.mkEnableOption "";
@@ -44,6 +50,7 @@ in
         example = "10de:2d04";
         description = "Vulkan vendor:device of an NVIDIA GPU that game-wrapper renders on via PRIME render offload";
       };
+      subUser = lib.mkEnableOption "the `<username>-games` sub-user";
     };
     guitar = lib.mkEnableOption "guitarix rig over pipewire's JACK";
     printing3d = lib.mkEnableOption "3D printing: CAD and slicer";

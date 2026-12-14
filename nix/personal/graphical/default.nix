@@ -18,6 +18,7 @@ in
     ./virtual-cam.nix
 
     ./gayming.nix
+    ./gayming-user.nix
     ./guitar.nix
     ./printing3d.nix
 

@@ -37,7 +37,7 @@ lib.mkIf cfg.gayming.enable {
   hardware.steam-hardware.enable = true;
 
   users.groups.steam-input.gid = data.gids.steam-input;
-  users.users.${cfg.username}.extraGroups = [ "steam-input" ];
+  users.users.${cfg.username}.extraGroups = lib.mkIf (!cfg.gayming.subUser) [ "steam-input" ];
 
   # Switch 2 Pro Controller (057e:2069) — grant Steam uaccess so it can
   # open the hidraw directly. Tracks ValveSoftware/steam-for-linux#12585.

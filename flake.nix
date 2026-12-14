@@ -325,6 +325,9 @@
               ];
 
               boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
+
+              # Root-equivalent: no boundary between this and the main user
+              nix.settings.trusted-users = [ "kp2pml30-work" ];
             })
 
             ./nix/hardware/mini.nix
@@ -353,6 +356,7 @@
                   height = 1080;
                   refreshRate = 60;
                   nvidiaOffloadDevice = "10de:2d04";
+                  subUser = true;
                 };
                 agent.enable = true;
                 agent.local = true;
@@ -382,6 +386,8 @@
 
                 messengers.personal = true;
                 messengers.work = true;
+
+                subUsers = [ "work" ];
               };
             }
           ];

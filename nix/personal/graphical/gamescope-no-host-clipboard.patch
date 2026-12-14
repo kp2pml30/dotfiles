@@ -1,0 +1,49 @@
+--- a/src/Backends/SDLBackend.cpp	2026-12-14 20:44:31.390650266 +0900
++++ b/src/Backends/SDLBackend.cpp	2026-12-14 20:44:39.952969806 +0900
+@@ -382,12 +382,8 @@
+ 		m_pBackend->SetIcon( std::move( uIconPixels ) );
+ 	}
+
+-    void CSDLConnector::SetSelection( std::shared_ptr<std::string> szContents, GamescopeSelection eSelection )
++    void CSDLConnector::SetSelection( std::shared_ptr<std::string>, GamescopeSelection )
+     {
+-        if (eSelection == GAMESCOPE_SELECTION_CLIPBOARD)
+-			SDL_SetClipboardText(szContents->c_str());
+-		else if (eSelection == GAMESCOPE_SELECTION_PRIMARY)
+-			SDL_SetPrimarySelectionText(szContents->c_str());
+     }
+
+ 	////////////////
+@@ -556,12 +552,8 @@
+ 		PushUserEvent( GAMESCOPE_SDL_EVENT_ICON );
+ 	}
+
+-	void CSDLBackend::SetSelection( std::shared_ptr<std::string> szContents, GamescopeSelection eSelection )
++	void CSDLBackend::SetSelection( std::shared_ptr<std::string>, GamescopeSelection )
+ 	{
+-		if (eSelection == GAMESCOPE_SELECTION_CLIPBOARD)
+-			SDL_SetClipboardText(szContents->c_str());
+-		else if (eSelection == GAMESCOPE_SELECTION_PRIMARY)
+-			SDL_SetPrimarySelectionText(szContents->c_str());
+ 	}
+
+ 	void CSDLBackend::OnBackendBlobDestroyed( BackendBlob *pBlob )
+@@ -659,18 +651,6 @@
+ 			switch( event.type )
+ 			{
+ 				case SDL_QUIT: return;
+-				case SDL_CLIPBOARDUPDATE:
+-				{
+-					char *pClipBoard = SDL_GetClipboardText();
+-					char *pPrimarySelection = SDL_GetPrimarySelectionText();
+-
+-					gamescope_set_selection(pClipBoard, GAMESCOPE_SELECTION_CLIPBOARD);
+-					gamescope_set_selection(pPrimarySelection, GAMESCOPE_SELECTION_PRIMARY);
+-
+-					SDL_free(pClipBoard);
+-					SDL_free(pPrimarySelection);
+-				}
+-				break;
+
+ 				case SDL_MOUSEMOTION:
+ 				{

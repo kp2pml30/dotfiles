@@ -6,6 +6,9 @@
   data,
   ...
 }:
+let
+  games = config.users.users."${config.kp2pml30.username}-games";
+in
 {
   imports = [
     ./common.nix
@@ -46,7 +49,7 @@
       "exec"
       "nofail"
       # wine checks prefix owner UID, ntfs has no on-disk owner -> map to the user
-      "uid=${toString config.users.users.${config.kp2pml30.username}.uid}"
+      "uid=${toString games.uid}"
       "gid=${toString config.ids.gids.users}"
       "umask=022"
     ];
@@ -59,11 +62,14 @@
       "users"
       "exec"
       "nofail"
+      "uid=${toString games.uid}"
+      "gid=${toString config.ids.gids.users}"
+      "umask=022"
     ];
   };
 
   fileSystems."/mnt/g/SteamLibrary/steamapps/compatdata" = {
-    device = "/home/kp2pml30/.local/share/Steam/steamapps/compatdata-g";
+    device = "${games.home}/.local/share/Steam/steamapps/compatdata-g";
     fsType = "none";
     options = [
       "bind"
@@ -72,7 +78,7 @@
   };
 
   fileSystems."/mnt/d/SteamLibrary/steamapps/compatdata" = {
-    device = "/home/kp2pml30/.local/share/Steam/steamapps/compatdata-d";
+    device = "${games.home}/.local/share/Steam/steamapps/compatdata-d";
     fsType = "none";
     options = [
       "bind"
@@ -110,6 +116,8 @@
 
   environment.systemPackages = with pkgs; [
     exfat
+    gptfdisk
+    parted
     pciutils
   ];
 
