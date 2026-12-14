@@ -15,7 +15,7 @@ let
     FROM ${inkling}
     PARAMETER stop "<|content_model_end_sampling|>"
     PARAMETER stop "<|message_user|>"
-    PARAMETER num_ctx 32768
+    PARAMETER num_ctx 131072
   '';
 in
 {
@@ -28,7 +28,7 @@ in
       # pulled on service start, so embeddings keep working offline
       loadModels = [ "hf.co/Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0" ];
       environmentVariables = {
-        # 32k of inkling2's context fits next to its 12 GB of weights on 16 GB
+        # only 8 of inkling2's layers attend globally, so 128k of KV is ~2.2 GB next to its 11 GB of weights
         OLLAMA_FLASH_ATTENTION = "1";
         OLLAMA_KV_CACHE_TYPE = "q8_0";
       };
