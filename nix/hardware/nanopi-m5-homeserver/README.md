@@ -44,7 +44,7 @@ sudo umount /mnt
 
 | Path | Without it |
 | --- | --- |
-| `var/lib/secrets/main` | age identity behind `nix/secrets/keys/nanopi-m5.pub`; every secret has to be re-encrypted |
+| `var/lib/secrets/main` | age identity behind dotfiles-private `secrets/keys/nanopi-m5.pub`; every secret has to be re-encrypted |
 | `etc/ssh/ssh_host_ed25519_key*` | new host key, `known_hosts` entries break |
 | `var/lib/tailscale` | new tailnet node and IP, the old one lingers in headscale |
 
@@ -117,7 +117,7 @@ ssh-keygen -t ed25519 -N "" -C nanopi-m5-initrd \
 chmod 600 /mnt/boot/initrd-ssh/ssh_host_ed25519_key
 ```
 
-Put the `.pub` into `nanopi-m5-initrd` in `data/ssh-keys.toml`; clients pin it
+Put the `.pub` into `nanopi-m5-initrd` in `dotfiles-private data/ssh-keys.toml`; clients pin it
 from there.
 
 Initrd tailnet node — likewise its own identity, enrolled once. Mint a single-use

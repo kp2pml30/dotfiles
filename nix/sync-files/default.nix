@@ -2,6 +2,7 @@
   config,
   pkgs,
   lib,
+  data,
   ...
 }:
 let
@@ -28,7 +29,7 @@ let
   allDevices = nixDevices // offNixDevices;
   deviceNames = builtins.attrNames allDevices;
   mountNotes = builtins.elem host (
-    lib.splitString "\n" (lib.fileContents ../secrets/data/fs/notes.recipients)
+    lib.splitString "\n" (lib.fileContents (data.secrets + "/data/fs/notes.recipients"))
   );
   stignore = pkgs.writeText "sync-stignore" ''
     /notes/decrypted/

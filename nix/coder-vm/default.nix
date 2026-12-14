@@ -28,7 +28,7 @@ in
     workers = lib.mkOption {
       type = lib.types.ints.between 1 8;
       default = 8;
-      description = "Pool workload users `ai-1`..`ai-N`, 1 per concurrently attached agent; data/uids.toml defines 8.";
+      description = "Pool workload users `ai-1`..`ai-N`, 1 per concurrently attached agent; dotfiles-private data/uids.toml defines 8.";
     };
     sshAddress = lib.mkOption {
       type = lib.types.str;

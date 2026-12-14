@@ -19,7 +19,7 @@ let
 
   # The classifier runs once its DeepInfra key is in the flake and encrypted to this host
   llmKey = "keys/deepinfra-mail";
-  llmRecipients = ../secrets/data + "/${llmKey}.recipients";
+  llmRecipients = data.secrets + "/data/${llmKey}.recipients";
   classify =
     builtins.pathExists llmRecipients
     && lib.elem "nanopi-m5" (lib.splitString "\n" (builtins.readFile llmRecipients));
@@ -34,7 +34,8 @@ let
     master = "mail/hooks-master.pass";
   };
 
-  # Plaintext tokens: nix/secrets/data/hooks/<name>.token, readable on mini only
+  # Plaintext tokens: dotfiles-private secrets/data/hooks/<name>.token, readable on mini only;
+  # canary.token also on the servers, whose journal-alert sends it
   routes =
     let
       send = mailbox: token_sha256: {
@@ -42,6 +43,12 @@ let
         action = "send";
         # Widen per mailbox once drafts are reviewed; only the owner's domain for now
         allow = [ "*@${domain}" ];
+      };
+      canary = to: {
+        token_sha256 = "6eccf76e83cc2d3ce6d9ecb980e61eb84c963e5304cca423feb48193b55cda97";
+        action = "alert";
+        mailbox = "robo-kira";
+        inherit to;
       };
     in
     {
@@ -51,6 +58,9 @@ let
         mailbox = "robo-kira";
         to = "alerts-internal@${domain}";
       };
+      # journal-alert posts every canary hit to both; Violet's INBOX wakes her
+      "/journal-alert/violet" = canary "violet@${domain}";
+      "/journal-alert/owner" = canary "alerts-internal@${domain}";
       "/mail/send/violet" =
         send "violet" "0c5ccc785f13871f20d1b0deed5bcf27b7d70bfd4b485ae56c51dd2306e65be4";
       "/mail/send/robo-kira" =

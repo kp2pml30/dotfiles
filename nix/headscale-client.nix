@@ -17,7 +17,7 @@ in
     id = lib.mkOption {
       type = lib.types.str;
       default = config.kp2pml30.short-hostname;
-      description = "Host identifier; selects the encrypted preauth key at nix/secrets/data/headscale-preauth/<id>. Defaults to kp2pml30.short-hostname.";
+      description = "Host identifier; selects the encrypted preauth key at dotfiles-private secrets/data/headscale-preauth/<id>. Defaults to kp2pml30.short-hostname.";
     };
     preauthFile = lib.mkOption {
       type = lib.types.str;

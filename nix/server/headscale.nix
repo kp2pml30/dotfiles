@@ -19,6 +19,8 @@ let
       "tag:public-server"
       # ya-coder executor VMs
       "tag:ai"
+      # canaries: peers see tags, so its name is private data
+      data.network.canaries.tag
     ] (_: [ "${cfg.username}@" ]);
     hosts = lib.mapAttrs (_: ip: "${ip}/128") data.network.tailnet;
     acls = map (rule: { action = "accept"; } // rule) [
@@ -40,6 +42,7 @@ let
         src = [ "tag:server" ];
         dst = [
           "tag:server:*"
+          "${data.network.canaries.tag}:22"
           "tag:admin:${toString syncthingPort}"
           # nanopi-m5's ya-coder harness drives the coder-mini executor
           "tag:admin:${toString coderMiniSshPort}"
@@ -133,7 +136,7 @@ lib.mkIf cfg.headscale {
 
   # Idempotently ensure the primary user exists. Pre-auth keys are minted
   # manually via `headscale preauthkeys create --reusable --tags tag:<role>` and
-  # stored encrypted at nix/secrets/data/headscale-preauth/<id>.
+  # stored encrypted at dotfiles-private secrets/data/headscale-preauth/<id>.
   systemd.services.headscale-bootstrap = {
     description = "Ensure headscale users exist";
     wantedBy = [ "multi-user.target" ];

@@ -25,7 +25,7 @@ in
   options.kp2pml30.server.tailnet-services = lib.mkOption {
     type = lib.types.attrsOf lib.types.port;
     default = { };
-    description = "Localhost ports this host's nginx serves to the tailnet, by data/network.toml tailnet-services name";
+    description = "Localhost ports this host's nginx serves to the tailnet, by dotfiles-private data/network.toml tailnet-services name";
   };
 
   config = lib.mkMerge [
@@ -33,7 +33,7 @@ in
       assertions = [
         {
           assertion = lib.attrNames cfg.tailnet-services == lib.attrNames ours;
-          message = "kp2pml30.server.tailnet-services serves [${toString (lib.attrNames cfg.tailnet-services)}], data/network.toml places [${toString (lib.attrNames ours)}] on ${host}";
+          message = "kp2pml30.server.tailnet-services serves [${toString (lib.attrNames cfg.tailnet-services)}], dotfiles-private data/network.toml places [${toString (lib.attrNames ours)}] on ${host}";
         }
         {
           assertion = cfg.tunnel == "host";

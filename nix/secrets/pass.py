@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Manage age-encrypted secrets with native age recipients (X-Wing / MLKEM768-X25519).
 
-Layout:
+Layout, under dotfiles-private/secrets next to this checkout (override with $PASS_STORE):
 	keys/<id>.pub                  age recipient string (e.g. "age1..." / "age1xwing...")
 	data/<path>                    age-encrypted blob
 	data/<path>.recipients         one recipient id per line
@@ -23,9 +23,9 @@ Setting up a recipient
 
 	age-keygen -y /var/lib/secrets/main
 
-2. Commit only the public string into this repo:
+2. Commit only the public string into the store:
 
-	echo 'age1...' > nix/secrets/keys/<id>.pub
+	echo 'age1...' > $PASS_STORE/keys/<id>.pub
 
 	Pick <id> to identify the host or user (e.g. `mini`, `laptop`, `alice`).
 
@@ -49,8 +49,11 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-KEYS_DIR = ROOT / 'keys'
-DATA_DIR = ROOT / 'data'
+STORE = Path(
+	os.environ.get('PASS_STORE') or ROOT.parents[2] / 'dotfiles-private' / 'secrets'
+)
+KEYS_DIR = STORE / 'keys'
+DATA_DIR = STORE / 'data'
 
 
 def identity_file() -> Path:

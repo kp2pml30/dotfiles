@@ -2,10 +2,11 @@
   pkgs,
   lib,
   config,
+  data,
   ...
 }:
 let
-  dataDir = ./data;
+  dataDir = data.secrets + "/data";
   identity = "/var/lib/secrets/main";
 in
 {

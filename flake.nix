@@ -169,7 +169,10 @@
     }:
     let
       rootPath = self;
-      data = import ./nix/data.nix lib;
+      data = import ./nix/data.nix {
+        inherit lib;
+        private = inputs.dotfiles-private;
+      };
       linkTree = import ./nix/link-tree.nix lib;
       additionalArgs = {
         inherit
@@ -283,6 +286,7 @@
                 headscale = true;
                 prometheus = true;
                 mail-relay = true;
+                canaries.plant = true;
                 tunnel = "relay";
               };
 
@@ -535,6 +539,10 @@
                 grafana = true;
                 hooks = true;
                 minecraft = true;
+                canaries = {
+                  plant = true;
+                  honeypot = true;
+                };
               };
               kp2pml30.nora-client.enable = true;
               kp2pml30.sync-files.enable = true;
@@ -588,11 +596,7 @@
         {
           pre-commit-check = inputs.git-hooks.lib.${system}.run {
             src = ./.;
-            excludes = [
-              "\.lock$"
-              # age blobs; text fixers append bytes and break decryption
-              "^nix/secrets/data/"
-            ];
+            excludes = [ "\.lock$" ];
             hooks = {
               check-commit-message = {
                 enable = true;

@@ -83,6 +83,7 @@ in
     ./headscale.nix
     ./minecraft.nix
     ./tailnet-services.nix
+    ./canaries.nix
     ./mail/relay.nix
     ./secrets.nix
     ./firewall.nix

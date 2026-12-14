@@ -1,6 +1,6 @@
-lib:
+{ lib, private }:
 let
-  dir = ../data;
+  dir = private + "/data";
   toml =
     lib.mapAttrs'
       (
@@ -18,7 +18,7 @@ let
   machine =
     name: a:
     network.machines.${a.machine}
-      or (throw "data/network.toml: address ${name} names unknown machine ${a.machine}");
+      or (throw "dotfiles-private data/network.toml: address ${name} names unknown machine ${a.machine}");
 
   checkIds =
     kind:
@@ -42,6 +42,11 @@ assert checkIds "uids";
 assert checkIds "gids";
 toml
 // {
+  # Age blobs and recipients nix/secrets/pass.py manages
+  secrets = builtins.path {
+    path = private + "/secrets";
+    name = "secrets";
+  };
   network = network // {
     addresses = lib.mapAttrs (name: a: a // { inherit (machine name a) ipv4 ipv6; }) network.addresses;
     tailnet-services = lib.mapAttrs (
@@ -51,7 +56,7 @@ toml
         fqdn = "${name}.${network.tailnet-domain}";
         ipv6 =
           network.tailnet.${s.machine}
-            or (throw "data/network.toml: tailnet service ${name} names unknown machine ${s.machine}");
+            or (throw "dotfiles-private data/network.toml: tailnet service ${name} names unknown machine ${s.machine}");
       }
     ) network.tailnet-services;
   };

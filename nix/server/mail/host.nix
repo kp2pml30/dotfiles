@@ -264,7 +264,7 @@ in
       acl_driver = "vfile";
       # Master logins act as the account, not as the master user
       acl_user = "%{user}";
-      # Only `doveadm acl` and SETACL fill it; mail-shares rebuilds it from data/mail.toml
+      # Only `doveadm acl` and SETACL fill it; mail-shares rebuilds it from dotfiles-private data/mail.toml
       acl_sharing_map."dict file".path = "${storage}/shared-mailboxes.db";
       "namespace shared" = {
         type = "shared";
@@ -294,9 +294,9 @@ in
     })
   ];
 
-  # Every account is visited so readers dropped from data/mail.toml lose access
+  # Every account is visited so readers dropped from dotfiles-private data/mail.toml lose access
   systemd.services.mail-shares = {
-    description = "Share INBOXes with the readers data/mail.toml lists";
+    description = "Share INBOXes with the readers dotfiles-private data/mail.toml lists";
     wantedBy = [ "multi-user.target" ];
     requires = [ "dovecot.service" ];
     after = [ "dovecot.service" ];
