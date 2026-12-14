@@ -35,7 +35,7 @@ let
   };
 
   # Plaintext tokens: dotfiles-private secrets/data/hooks/<name>.token, readable on mini only;
-  # canary.token also on the servers, whose journal-alert sends it
+  # journal-alert.token also on the servers, which send it
   routes =
     let
       send = mailbox: token_sha256: {

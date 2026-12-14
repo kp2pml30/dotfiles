@@ -21,6 +21,13 @@ SSHD_KEY = re.compile(
 )
 # CoreDNS `log`: [INFO] 1.2.3.4:5353 - 4242 "AAAA IN name. udp 62 false 1232" NOERROR ...
 DNS_QUERY = re.compile(r'^\[INFO\] \[?([0-9A-Fa-f:.]+?)\]?:\d+ - \d+ "\S+ IN (\S+) ')
+# Audit SYSCALL record; quoted strings turn into bare hex when they hold anything unusual
+AUDIT_KEY = re.compile(r' key="([^"]+)"')
+AUDIT_UID = re.compile(r' uid=(\d+) ')
+AUDIT_AUID = re.compile(r' auid=(\d+) ')
+AUDIT_COMM = re.compile(r' comm=("[^"]*"|[0-9A-F]+) ')
+AUDIT_EXE = re.compile(r' exe=("[^"]*"|[0-9A-F]+) ')
+SAFE_NAME = re.compile(r'[A-Za-z0-9._+-]{1,40}')
 
 
 def fingerprint(public_key):
@@ -56,6 +63,42 @@ def parse_dns(message, zone, names):
 	if name == zone:
 		return None
 	return 'dns lookup', names.get(name, f'other name under {zone}'), address(m[1])
+
+
+def audit_name(field):
+	"""A reader picks its own comm and exe path, so only short plain names pass"""
+	if field is None:
+		return 'unknown'
+	# Bare hex is audit's encoding of anything unusual, still the reader's own text
+	if not field[1].startswith('"'):
+		return 'unprintable'
+	name = field[1].strip('"').rsplit('/', 1)[-1]
+	return name if SAFE_NAME.fullmatch(name) else 'unprintable'
+
+
+def audit_id(pattern, message):
+	m = pattern.search(message)
+	return m[1] if m else 'unknown'
+
+
+def parse_audit(message, keys):
+	if not (m := AUDIT_KEY.search(message)) or (owner := keys.get(m[1])) is None:
+		return None
+	auid = audit_id(AUDIT_AUID, message)
+	# Moving or renaming the file or its directory drops or retargets the watch; unloading
+	# rules logs no path=
+	if message.startswith('CONFIG_CHANGE '):
+		if ' path=' not in message:
+			return None
+		return 'watch moved away', owner, f'login uid {auid}'
+	if not message.startswith('SYSCALL '):
+		return None
+	# -p r also covers xattr reads, which `ls -l` of the directory does
+	uid = audit_id(AUDIT_UID, message)
+	comm = audit_name(AUDIT_COMM.search(message))
+	exe = audit_name(AUDIT_EXE.search(message))
+	opened = 'opened' if ' success=yes ' in message else 'failed'
+	return 'file access', owner, f'{opened}, uid {uid}, login uid {auid}, {comm} ({exe})'
 
 
 class Throttle:
@@ -118,6 +161,10 @@ def main():
 
 		def parse(message):
 			return parse_sshd(message, keys)
+	elif config['kind'] == 'audit':
+
+		def parse(message):
+			return parse_audit(message, config['keys'])
 	else:
 		names = {n.lower(): label for n, label in config['names'].items()}
 

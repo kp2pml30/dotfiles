@@ -59,7 +59,7 @@ let
       serviceConfig = {
         # Root without capabilities still owns the journal files, the container's included
         ExecStart = "${lib.getExe journalAlert} --token-file=%d/token ${configFile}";
-        LoadCredential = "token:/run/secrets/hooks/canary.token";
+        LoadCredential = "token:/run/secrets/hooks/journal-alert.token";
         Restart = "always";
         RestartSec = 10;
 
@@ -102,7 +102,8 @@ let
   '';
   knownHost = "${honeypotFqdn} ${lib.concatStringsSep " " (lib.take 2 (lib.splitString " " data.ssh-keys.canary-honeypot-host))}";
 
-  # Runs as the home's owner, so links they placed can't redirect root's writes; the key comes on stdin
+  # Runs as the home's owner, so links they placed can't redirect root's writes; the ssh key comes on
+  # stdin, the aws credentials on fd 3
   configureHome = pkgs.writeShellApplication {
     name = "ssh-client-config-home";
     runtimeInputs = [
@@ -139,6 +140,16 @@ let
       elif ! grep -qxF ${lib.escapeShellArg knownHost} "$ssh/known_hosts" 2>/dev/null; then
         echo ${lib.escapeShellArg knownHost} >> "$ssh/known_hosts"
       fi
+
+      # Opening it trips the read watch, so one already there is never looked at
+      aws=$1/.aws
+      if [[ ! -e $aws/credentials && ! -L $aws/credentials ]]; then
+        mkdir -p "$aws"
+        tmp=$(mktemp "$aws/.tmp.XXXXXX")
+        cat <&3 > "$tmp"
+        mv -fT "$tmp" "$aws/credentials"
+        touch -h -d ${lib.escapeShellArg canaries.planted-at} "$aws/credentials"
+      fi
     '';
   };
 
@@ -152,10 +163,22 @@ let
       for home in /root ${lib.escapeShellArg "/home/${cfg.username}"}; do
         [[ -d $home && ! -L $home ]] || continue
         setpriv --reuid="$(stat -c %u "$home")" --regid="$(stat -c %g "$home")" --init-groups \
-          ${lib.getExe configureHome} "$home" < /run/secrets/keys/canary-${host}
+          ${lib.getExe configureHome} "$home" < /run/secrets/keys/client-ssh-${host} 3< /run/secrets/keys/client-aws
       done
     '';
   };
+
+  # The rules live in a secret: a store path would show any user which file is watched
+  auditRules = "/run/secrets/keys/client-audit-rules";
+  auditctl = lib.getExe' pkgs.audit "auditctl";
+  # Each `-w <args>` line is deleted as `-W <args>`; a rule that isn't loaded is no error here
+  unloadAuditRules = pkgs.writeShellScript "audit-rules-client-unload" ''
+    while read -r flag args; do
+      [[ $flag == -w ]] || continue
+      # shellcheck disable=SC2086
+      ${auditctl} -W $args > /dev/null 2>&1 || true
+    done < ${auditRules}
+  '';
 
   nameservers = ''
     @ IN NS dns.${cfg.hostname}.
@@ -196,7 +219,7 @@ in
       assertions = [
         {
           assertion = data.ssh-keys ? "canary-${host}";
-          message = "canaries: dotfiles-private data/ssh-keys.toml has no canary-${host}, nor secrets/data/keys its private half";
+          message = "canaries: dotfiles-private data/ssh-keys.toml has no canary-${host}, nor secrets/data/keys/client-ssh-${host} its private half";
         }
       ];
       systemd.services.ssh-client-config = {
@@ -209,6 +232,35 @@ in
           RemainAfterExit = true;
           ExecStart = lib.getExe configure;
         };
+      };
+
+      # Kernel audit records reach the journal over its audit socket; auditd isn't needed
+      security.audit.enable = true;
+      systemd.services.audit-rules-client = {
+        description = "Load client audit rules";
+        wantedBy = [ "multi-user.target" ];
+        # Loaded once the files exist, so planting them is not itself a read; NixOS's own rule
+        # reload starts with -D, which wipes these, so they follow its restarts
+        after = [
+          "ssh-client-config.service"
+          "audit-rules-nixos.service"
+        ];
+        requires = [ "ssh-client-config.service" ];
+        partOf = [ "audit-rules-nixos.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStartPre = unloadAuditRules;
+          # -i: a line whose directory is missing must not keep the rest unloaded
+          ExecStart = "${auditctl} -i -R ${auditRules}";
+          ExecStop = unloadAuditRules;
+        };
+      };
+      systemd.services.journal-alert-audit = watcher "audit" {
+        keys = lib.genAttrs' [ "root" cfg.username ] (
+          owner: lib.nameValuePair "${canaries.read-key}-${owner}" "watch ${owner}"
+        );
+        journal = [ "_TRANSPORT=audit" ];
       };
     })
 
@@ -250,7 +302,7 @@ in
             localAddress = "10.233.1.2";
             enableTun = true;
             bindMounts.${hostKey} = {
-              hostPath = "/run/secrets/keys/canary-honeypot-host";
+              hostPath = "/run/secrets/keys/client-ssh-host";
               isReadOnly = true;
             };
 
