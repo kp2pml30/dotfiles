@@ -277,6 +277,8 @@ in
                 services.openssh = {
                   enable = true;
                   openFirewall = false;
+                  # One sshd.service the watcher follows, not a unit per connection
+                  startWhenNeeded = false;
                   hostKeys = [
                     {
                       path = hostKey;

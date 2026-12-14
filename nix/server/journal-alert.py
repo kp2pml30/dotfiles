@@ -128,7 +128,15 @@ def main():
 
 	throttle = Throttle()
 	journal = subprocess.Popen(
-		['journalctl', '--follow', '--lines=0', '--output=json', *config['journal']],
+		# --follow alone means this boot, and a container's journal has its own boots
+		[
+			'journalctl',
+			'--follow',
+			'--boot=all',
+			'--lines=0',
+			'--output=json',
+			*config['journal'],
+		],
 		stdout=subprocess.PIPE,
 	)
 	for line in journal.stdout:
