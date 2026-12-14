@@ -171,6 +171,17 @@ let
   # The rules live in a secret: a store path would show any user which file is watched
   auditRules = "/run/secrets/keys/client-audit-rules";
   auditctl = lib.getExe' pkgs.audit "auditctl";
+  # One rule at a time: `-R` stops at the first failing line, say a missing directory, and this
+  # auditctl takes neither -c nor -i with it
+  loadAuditRules = pkgs.writeShellScript "audit-rules-client-load" ''
+    failed=0
+    while read -r flag args; do
+      [[ $flag == -w ]] || continue
+      # shellcheck disable=SC2086
+      ${auditctl} -w $args || failed=1
+    done < ${auditRules}
+    exit "$failed"
+  '';
   # Each `-w <args>` line is deleted as `-W <args>`; a rule that isn't loaded is no error here
   unloadAuditRules = pkgs.writeShellScript "audit-rules-client-unload" ''
     while read -r flag args; do
@@ -251,8 +262,7 @@ in
           Type = "oneshot";
           RemainAfterExit = true;
           ExecStartPre = unloadAuditRules;
-          # -i: a line whose directory is missing must not keep the rest unloaded
-          ExecStart = "${auditctl} -i -R ${auditRules}";
+          ExecStart = loadAuditRules;
           ExecStop = unloadAuditRules;
         };
       };
