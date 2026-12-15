@@ -184,6 +184,8 @@ in
     programs.git = {
       enable = true;
       lfs.enable = true;
+      # Pointer files instead of a failed checkout
+      config.lfs.skipdownloaderrors = true;
     };
     environment.systemPackages = with pkgs; [
       curl
