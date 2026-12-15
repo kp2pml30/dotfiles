@@ -130,7 +130,7 @@
     # Codex's model catalog at a release, a branch URL would break the locked hash on every edit;
     # ya-coder's `codex_version` in dotfiles-private must name the same release
     codex-models = {
-      url = "file+https://raw.githubusercontent.com/openai/codex/refs/heads/main/codex-rs/models-manager/models.json";
+      url = "file+https://raw.githubusercontent.com/openai/codex/refs/tags/rust-v0.177.4/codex-rs/models-manager/models.json";
       flake = false;
     };
 

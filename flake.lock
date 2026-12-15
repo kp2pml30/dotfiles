@@ -100,11 +100,11 @@
       "locked": {
         "narHash": "sha256-eSaNkrWHlFcSdgGMerhD2hBa5MqM/VLxMxwN2YboZqc=",
         "type": "file",
-        "url": "https://raw.githubusercontent.com/openai/codex/refs/heads/main/codex-rs/models-manager/models.json"
+        "url": "https://raw.githubusercontent.com/openai/codex/refs/tags/rust-v0.177.4/codex-rs/models-manager/models.json"
       },
       "original": {
         "type": "file",
-        "url": "https://raw.githubusercontent.com/openai/codex/refs/heads/main/codex-rs/models-manager/models.json"
+        "url": "https://raw.githubusercontent.com/openai/codex/refs/tags/rust-v0.177.4/codex-rs/models-manager/models.json"
       }
     },
     "deficient": {
