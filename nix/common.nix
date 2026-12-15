@@ -98,6 +98,8 @@ in
     nix.gc = {
       automatic = true;
       dates = "weekly";
+      # Without it every generation stays rooted and gc frees next to nothing
+      options = "--delete-older-than 30d";
     };
 
     boot = {

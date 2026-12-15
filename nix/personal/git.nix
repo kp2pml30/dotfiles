@@ -1,5 +1,6 @@
 {
   config,
+  pkgs,
   ...
 }:
 let
@@ -27,11 +28,11 @@ in
       branch.sort = "-committerdate";
       # replay conflict resolutions when the same branch is rebased again
       rerere.enabled = true;
-      # SSH only: an HTTP(S) remote fails instead of popping up a credential prompt
-      protocol = {
-        http.allow = "never";
-        https.allow = "never";
-      };
+      protocol.http.allow = "never";
+      # Anonymous HTTPS only: one that needs auth fails instead of prompting (with GIT_TERMINAL_PROMPT below)
+      core.askPass = "${pkgs.coreutils}/bin/false";
     };
   };
+
+  environment.sessionVariables.GIT_TERMINAL_PROMPT = "0";
 }
