@@ -38,6 +38,15 @@ in
       default = 8192;
       description = "RAM in MiB.";
     };
+    startMem = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.positive;
+      default = null;
+      description = ''
+        RAM in MiB left to the guest at start, the rest of `mem` being ballooned away. When out of
+        memory the guest takes it back, and keeps it until resized. To resize, run as root in
+        /var/lib/microvms/<name> on the host: `current/bin/microvm-balloon <MiB>`. Null means no balloon.
+      '';
+    };
     vcpu = lib.mkOption {
       type = lib.types.ints.positive;
       default = 4;
@@ -56,6 +65,13 @@ in
       home-manager.users.${cfg.user}.nix.gc.automatic = lib.mkForce false;
     })
     {
+      assertions = [
+        {
+          assertion = cfg.startMem == null || cfg.startMem <= cfg.mem;
+          message = "kp2pml30.vm.startMem exceeds kp2pml30.vm.mem";
+        }
+      ];
+
       networking = {
         hostName = cfg.name;
         useDHCP = lib.mkForce false;
@@ -69,6 +85,7 @@ in
       microvm = {
         hypervisor = "qemu";
         inherit (cfg) mem vcpu;
+        balloon = cfg.startMem != null;
 
         shares = [
           # The host owns the store; the guest never writes one. No writable

@@ -214,6 +214,7 @@
           cid,
           sshAddress,
           mem,
+          startMem ? null,
           vcpu,
         }:
         nixpkgs.lib.nixosSystem {
@@ -240,6 +241,7 @@
                     name
                     cid
                     mem
+                    startMem
                     vcpu
                     ;
                 };
@@ -515,7 +517,8 @@
           hostId = "c0de0002";
           cid = 44;
           sshAddress = "0.0.0.0";
-          mem = 8192;
+          mem = 16384;
+          startMem = 8192;
           vcpu = 8;
         };
 

@@ -10,18 +10,48 @@ let
   cfg = config.kp2pml30;
   vmLib = import ./lib.nix;
   perVm = f: lib.mapAttrs' (name: vm: f name (vmLib name) vm) cfg.vms;
+  guestConfig = name: inputs.self.nixosConfigurations.${name}.config;
   builderUsers = map (name: (vmLib name).builderUser) (builtins.attrNames cfg.vms);
   # Guests whose workload homes admit gid vm-homes, so this host's nix-daemon client can check
   # GC roots in them on the shared mount
   traversing = lib.filter (
-    name:
-    (inputs.self.nixosConfigurations.${name}.config.services.ya-coder-executor.homesGroup or null)
-    != null
+    name: ((guestConfig name).services.ya-coder-executor.homesGroup or null) != null
   ) (builtins.attrNames cfg.vms);
   # Guests on the tailnet take their pre-auth key from this host's secrets
-  tailnet = lib.filter (
-    name: inputs.self.nixosConfigurations.${name}.config.kp2pml30.headscale-client.enable or false
-  ) (builtins.attrNames cfg.vms);
+  tailnet = lib.filter (name: (guestConfig name).kp2pml30.headscale-client.enable or false) (
+    builtins.attrNames cfg.vms
+  );
+
+  startMem = name: (guestConfig name).kp2pml30.vm.startMem;
+  ballooned = lib.filter (name: startMem name != null) (builtins.attrNames cfg.vms);
+  # microvm.nix has no initialBalloonMem for qemu, and its microvm-balloon ignores QMP errors.
+  # The target sticks even when set before the guest loads its driver
+  inflateBalloon =
+    name:
+    pkgs.writeShellScript "vm-balloon-${name}" ''
+      export PATH=${
+        lib.makeBinPath [
+          pkgs.coreutils
+          pkgs.gnugrep
+          pkgs.socat
+        ]
+      }
+      qmp() {
+        printf '%s\n' '{"execute":"qmp_capabilities"}' \
+          '{"execute":"balloon","arguments":{"value":${toString (startMem name * 1024 * 1024)}}}' |
+          socat -t1 STDIO UNIX-CONNECT:${(guestConfig name).microvm.socket},shut-none
+      }
+      # qemu may not listen yet
+      for _ in {1..20}; do
+        reply=$(qmp 2>&1)
+        if [ "$(grep -c '"return"' <<<"$reply")" -eq 2 ]; then
+          exit 0
+        fi
+        sleep 0.5
+      done
+      echo "balloon not set, the guest keeps all its RAM: $reply" >&2
+      exit 1
+    '';
 
   # Egress filtering for `isolate`: the firewall owns 1 static chain per VM, and the VM's
   # unit jumps to it from its own cgroup, which xt_cgroup resolves only while it exists
@@ -201,19 +231,25 @@ in
           }
         ) tailnet
       )
-      // lib.genAttrs (map (name: "microvm@${name}") isolated) (
+      // lib.genAttrs (map (name: "microvm@${name}") (lib.unique (isolated ++ ballooned))) (
         unit:
         let
           name = lib.removePrefix "microvm@" unit;
           script = op: "+${pkgs.writeShellScript "vm-egress-${op}-${name}" (egressJump op name)}";
         in
-        {
-          after = [ "firewall.service" ];
-          wants = [ "firewall.service" ];
-          # the cgroup exists from the first Exec*; a missing chain keeps the VM down
-          serviceConfig.ExecStartPre = [ (script "-A") ];
-          serviceConfig.ExecStopPost = [ (script "-D") ];
-        }
+        lib.mkMerge [
+          (lib.mkIf (lib.elem name isolated) {
+            after = [ "firewall.service" ];
+            wants = [ "firewall.service" ];
+            # the cgroup exists from the first Exec*; a missing chain keeps the VM down
+            serviceConfig.ExecStartPre = [ (script "-A") ];
+            serviceConfig.ExecStopPost = [ (script "-D") ];
+          })
+          (lib.mkIf (lib.elem name ballooned) {
+            # `-`: a VM without its balloon beats no VM
+            serviceConfig.ExecStartPost = [ "-${inflateBalloon name}" ];
+          })
+        ]
       )
       // perVm (
         name: v: _:
