@@ -54,6 +54,21 @@ in
     ];
     environment.variables.CLAUDE_CODE_TMPDIR = claudeTmp;
 
+    # Managed settings: ~/.claude/settings.json has to stay writable for Claude, hooks from both are merged
+    environment.etc."claude-code/managed-settings.json".text = builtins.toJSON {
+      hooks.SessionStart = [
+        {
+          matcher = "clear";
+          hooks = [
+            {
+              type = "command";
+              command = "~/.claude/skills/occupy/occupy.py session-start";
+            }
+          ];
+        }
+      ];
+    };
+
     environment.systemPackages = with pkgs; [
       claude-code
       rtk
