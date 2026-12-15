@@ -138,6 +138,12 @@
       description = "ya-coder harness Prometheus metrics, localhost";
     };
 
+    embeddings = lib.mkOption {
+      type = lib.types.int;
+      default = 8034;
+      description = "llama.cpp embeddings, localhost";
+    };
+
     grafana = lib.mkOption {
       type = lib.types.int;
       default = 8032;

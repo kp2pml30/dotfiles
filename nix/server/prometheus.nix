@@ -36,6 +36,7 @@ in
                   node = local ports.prometheus-node;
                 }
                 // lib.optionalAttrs cfg.forgejo { forgejo = local ports.forgejo; }
+                // lib.optionalAttrs cfg.embeddings { embeddings = local ports.embeddings; }
                 // lib.optionalAttrs cfg.headscale { headscale = local ports.headscale-metrics; }
                 // lib.optionalAttrs config.services.coredns.enable { coredns = local ports.coredns-metrics; }
                 // lib.optionalAttrs (config.kp2pml30 ? ya-coder) { ya-coder = local ports.ya-coder-metrics; }

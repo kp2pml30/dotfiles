@@ -19,16 +19,11 @@ let
   inklingRepo = hf "ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF" "f0da1097633dd7c2f5733e4077cff861be122245";
   inkling = inklingRepo "Inkling-2-Mini-GSQ-RCO-IQ3_S.gguf" "sha256-ijUVN0w82bZaFnexfoBbseMt+OmHVuXw0v4YN9YqpMs=";
   inklingMmproj = inklingRepo "mmproj-Inkling-2-Mini-BF16.gguf" "sha256-T4YI0HmlgcWFtQK0VmMNk1Bm4jgsU6pLKu8KIxUFtLo=";
-  embedding =
-    hf "Qwen/Qwen3-Embedding-0.6B-GGUF" "370f27d7550e0def9b39c1f16d3fbaa13aa67728"
-      "Qwen3-Embedding-0.6B-Q8_0.gguf"
-      "sha256-BlB8e0JohGnE5ymLCh4W3v8GyvKRzwpbJ4wwgknD5Dk=";
 
   ports = {
     # the only port the tailnet reaches; dotfiles' headscale ACL and dotfiles-private's ya-coder local profile name it
     http = 80;
     inkling2 = 8081;
-    embeddings = 8082;
     prometheus = 9090;
     node = 9100;
     gpu = 9835;
@@ -121,28 +116,6 @@ in
           "q8_0"
         ];
 
-    systemd.services.llama-embeddings =
-      llama "embeddings" "llama.cpp serving Qwen3 embeddings" ports.embeddings
-        [
-          "--model"
-          embedding
-          # the name the harness has always asked for, from when Ollama served it
-          "--alias"
-          "hf.co/Qwen/Qwen3-Embedding-0.6B-GGUF:Q8_0"
-          "--embedding"
-          # Ollama's size; an input must fit in 1 ubatch, whose compute buffer grows with it (8192 took 2 GB)
-          "--ctx-size"
-          4096
-          "--ubatch-size"
-          4096
-          "--batch-size"
-          4096
-          "--parallel"
-          1
-          "--n-gpu-layers"
-          "all"
-        ];
-
     # Only tailscale0 is trusted, so the tailnet ACL decides who else gets in
     services.nginx = {
       enable = true;
@@ -169,7 +142,6 @@ in
               proxy_read_timeout 1h;
             '';
           };
-          "= /v1/embeddings".proxyPass = "http://${local ports.embeddings}";
           # all of mini's metrics, for nanopi-m5's Prometheus
           "= /federate".proxyPass = "http://${local ports.prometheus}";
         };
@@ -209,7 +181,6 @@ in
             node = ports.node;
             gpu = ports.gpu;
             inkling2 = ports.inkling2;
-            embeddings = ports.embeddings;
           };
     };
 

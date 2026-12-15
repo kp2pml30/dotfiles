@@ -542,6 +542,7 @@
                 tunnel = "host";
                 forgejo = true;
                 nora = true;
+                embeddings = true;
                 grafana = true;
                 hooks = true;
                 minecraft = true;

@@ -38,6 +38,7 @@ in
     };
 
     nora = lib.mkEnableOption "nora package cache for the tailnet";
+    embeddings = lib.mkEnableOption "llama.cpp embeddings model for the ya-coder harness";
     grafana = lib.mkEnableOption "grafana over a local prometheus, for the tailnet";
     prometheus = lib.mkEnableOption "prometheus over this host's local exporters";
     minecraft = lib.mkEnableOption "Paper server in a container, its own tag:public-server tailnet node";
@@ -74,6 +75,7 @@ in
     ./ingress.nix
     ./forgejo.nix
     ./nora.nix
+    ./embeddings.nix
     ./grafana.nix
     ./prometheus.nix
     ./hooks.nix
