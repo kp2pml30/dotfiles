@@ -73,7 +73,6 @@ in
       rtk
       code2prompt
       diffutils
-      forgejo-cli # `fj`, gh for forgejo
       gawk
       gh
       gnused
