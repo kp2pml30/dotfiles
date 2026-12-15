@@ -1,6 +1,6 @@
 ---
 name: occupy
-description: Claim git checkouts so that concurrent Claude sessions on this machine do not collide. Use before modifying files, building or switching branches in a workspace whose CLAUDE.md asks to occupy checkouts, when you need a free checkout or worktree of a repo others may be using, or when asked who holds a checkout.
+description: Claim git checkouts so that concurrent Claude sessions on this machine do not collide. Use before modifying files, building or switching branches in a git checkout, when you need a free checkout or worktree of a repo others may be using, or when asked who holds a checkout.
 ---
 
 # Occupying Checkouts
