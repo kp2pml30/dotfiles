@@ -127,10 +127,10 @@
       url = "github:nvim-tree/nvim-web-devicons";
       flake = false;
     };
-    # Codex's model catalog at a release, a branch URL would break the locked hash on every edit;
-    # ya-coder's `codex_version` in dotfiles-private must name the same release
+    # Codex's model catalog; tracks main so `nix flake update` brings new models. On a hash mismatch, update it;
+    # ya-coder's `codex_version` in dotfiles-private must satisfy its models' `minimal_client_version`
     codex-models = {
-      url = "file+https://raw.githubusercontent.com/openai/codex/refs/tags/rust-v0.177.4/codex-rs/models-manager/models.json";
+      url = "file+https://raw.githubusercontent.com/openai/codex/refs/heads/main/codex-rs/models-manager/models.json";
       flake = false;
     };
 
