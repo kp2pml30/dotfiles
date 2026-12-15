@@ -34,7 +34,9 @@ let
     parts: lib.concatMapStringsSep "\n" (p: text-to-prompt-part p (builtins.readFile p)) parts + "\n";
 
   yaClient = inputs.ya-coder.packages.${pkgs.stdenv.hostPlatform.system}.client;
-  harnessSocket = inputs.self.nixosConfigurations.nanopi-m5.config.kp2pml30.ya-coder.socket;
+  harness = inputs.self.nixosConfigurations.nanopi-m5.config.kp2pml30.ya-coder;
+  # The locked dotfiles-private may predate the `socket` option
+  harnessSocket = harness.socket or harness.mailHandoff.socket;
   # The harness runs on nanopi-m5; its TUI runs here over a forwarded socket
   yaTui = pkgs.writeShellScriptBin "ya-tui" ''
     set -eu
