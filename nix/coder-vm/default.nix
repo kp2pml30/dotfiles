@@ -180,13 +180,17 @@ in
       };
     };
 
+    # Checkouts get LFS files through the harness's git relay
+    programs.git = {
+      enable = true;
+      lfs.enable = true;
+    };
     environment.systemPackages = with pkgs; [
       curl
       diffutils
       fd
       file
       gawk
-      git
       gnumake
       gnused
       jq
