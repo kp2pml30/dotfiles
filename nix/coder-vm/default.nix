@@ -103,6 +103,9 @@ in
           "root"
         ];
         PermitRootLogin = "prohibit-password";
+        # a session whose client vanished would keep the harness's git forward port taken
+        ClientAliveInterval = 15;
+        ClientAliveCountMax = 3;
       };
       # outside the share the host key would change every boot
       hostKeys = [
