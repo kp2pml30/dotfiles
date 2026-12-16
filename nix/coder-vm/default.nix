@@ -59,7 +59,7 @@ in
     # agents fetch nothing to resolve flake names; the system registry pins nixpkgs
     nix.settings.flake-registry = "";
 
-    # The harness reads root, knowledge and users from here
+    # The harness reads root and knowledge from here
     services.ya-coder-executor = {
       enable = true;
       user = executor;
@@ -67,6 +67,9 @@ in
       # workload users must traverse the view parent; the default is in ai-executor's private home
       knowledge = "${vm.workDir}/coder/knowledge";
       unixUsers = workers;
+      # per worker: 1 runaway must not take the guest down, yet big builds still fit
+      poolMemoryMax = config.kp2pml30.vm.mem * 1024 * 1024 * 3 / 4;
+      poolPidsMax = 4096;
       workloadGroup = agents;
       # agents keep their private dirs under ~/.local/share/ya/coder, so homes live in the share
       homes = "${vm.workDir}/users";
