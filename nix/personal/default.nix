@@ -15,12 +15,6 @@ in
       type = lib.types.str;
       default = "kp2pml30";
     };
-    subUsers = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [ ];
-      example = [ "games" ];
-      description = "Suffixes of `<username>-<suffix>` accounts the main user may sudo into without a password";
-    };
     xserver = lib.mkEnableOption "";
     agent = {
       enable = lib.mkEnableOption "";
@@ -64,6 +58,7 @@ in
     ./graphical
     ./home.nix
     ./git.nix
+    ./accounts.nix
     ./user.nix
     ./neovim.nix
     ./tui.nix

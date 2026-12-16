@@ -389,7 +389,14 @@
                 messengers.personal = true;
                 messengers.work = true;
 
-                subUsers = [ "work" ];
+                # A new one needs its UID in dotfiles-private's data/uids.toml
+                accounts.kp2pml30-work = {
+                  agent = {
+                    enable = true;
+                    skipPermissions = true;
+                  };
+                  docker = true;
+                };
               };
             }
           ];

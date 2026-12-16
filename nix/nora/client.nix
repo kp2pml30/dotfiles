@@ -35,7 +35,9 @@ in
     };
     cargoUsers = lib.mkOption {
       type = lib.types.listOf lib.types.str;
-      default = lib.optional (options ? home-manager) config.kp2pml30.username;
+      default = lib.optionals (options ? home-manager) (
+        lib.attrNames (lib.filterAttrs (_: account: account.home) config.kp2pml30.accounts)
+      );
       description = "Users whose ~/.cargo/config.toml points at nora; needs home-manager";
     };
   };

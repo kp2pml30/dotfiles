@@ -12,10 +12,7 @@ let
 
   prompts = rootPath + "/agents/prompts";
   output-styles = rootPath + "/agents/claude/output-styles";
-  # machine-local, unmanaged tail of the ChatGPT desktop prompt; stitched in by reference so
-  # it stays writable and out of the repo
-  codexLocal = "${config.users.users.${cfg.username}.home}/.codex/LOCAL.md";
-  claudeTmp = "/var/tmp/claude-${cfg.username}";
+  accounts = lib.filterAttrs (_: account: account.agent.enable) cfg.accounts;
 
   text-to-prompt-part =
     path: t:
@@ -47,11 +44,18 @@ let
 in
 {
   config = lib.mkIf cfg.agent.enable {
-    # Scratchpads on disk, not the RAM-backed /tmp; `D` empties it at boot
-    systemd.tmpfiles.rules = [
-      "D ${claudeTmp} 0700 ${cfg.username} ${config.users.users.${cfg.username}.group} -"
-    ];
-    environment.variables.CLAUDE_CODE_TMPDIR = claudeTmp;
+    # Scratchpads on disk, not the RAM-backed /tmp; emptied at boot only: a plain `D` also fires on switch
+    systemd.tmpfiles.rules = lib.concatMap (
+      name:
+      let
+        rule = "/var/tmp/claude-${name} 0700 ${name} ${config.users.users.${name}.group} -";
+      in
+      [
+        "D! ${rule}"
+        "d ${rule}"
+      ]
+    ) (lib.attrNames accounts);
+    environment.variables.CLAUDE_CODE_TMPDIR = "/var/tmp/claude-$USER";
 
     # Managed settings: ~/.claude/settings.json has to stay writable for Claude, hooks from both are merged
     environment.etc."claude-code/managed-settings.json".text = builtins.toJSON {
@@ -87,10 +91,27 @@ in
       yaTui
     ];
 
-    home-manager.users.${cfg.username} =
-      { lib, ... }:
+    home-manager.users = lib.mapAttrs (
+      name: account:
+      { config, lib, ... }:
+      let
+        chatgpt = cfg.agent.chatgpt && name == cfg.username;
+        # machine-local, unmanaged tail of the ChatGPT desktop prompt; stitched in by reference so
+        # it stays writable and out of the repo
+        codexLocal = "${config.home.homeDirectory}/.codex/LOCAL.md";
+      in
       {
         imports = [ inputs.agent-skills.homeManagerModules.default ];
+
+        home.sessionVariables = lib.mkMerge [
+          {
+            # for user services, which get no /etc/set-environment
+            CLAUDE_CODE_TMPDIR = "/var/tmp/claude-${name}";
+          }
+          (lib.mkIf account.agent.skipPermissions {
+            CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS = "1";
+          })
+        ];
 
         programs.agent-skills = {
           enable = true;
@@ -118,7 +139,7 @@ in
             };
             # ChatGPT desktop is the Codex app and reads ~/.codex
             codex = {
-              enable = cfg.agent.chatgpt;
+              enable = chatgpt;
               dest = ".codex/skills";
               structure = "link";
             };
@@ -146,7 +167,7 @@ in
               "${output-styles}/brief.md"
             ];
           }
-          // lib.optionalAttrs cfg.agent.chatgpt (
+          // lib.optionalAttrs chatgpt (
             linkTree ".codex/skills" (rootPath + "/agents/skills")
             // {
               ".codex/AGENTS.md".text =
@@ -159,11 +180,12 @@ in
           );
 
         # keep the import above from dangling on a machine that has no local notes yet
-        home.activation.codexLocalPrompt = lib.mkIf cfg.agent.chatgpt (
+        home.activation.codexLocalPrompt = lib.mkIf chatgpt (
           lib.hm.dag.entryAfter [ "writeBoundary" ] ''
             [ -e ${codexLocal} ] || run touch ${codexLocal}
           ''
         );
-      };
+      }
+    ) accounts;
   };
 }

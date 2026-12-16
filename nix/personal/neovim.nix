@@ -1,5 +1,6 @@
 {
   pkgs,
+  lib,
   inputs,
   rootPath,
   config,
@@ -20,38 +21,40 @@ let
   nvimConfig = builtins.readFile (rootPath + "/home/.config/nvim/init.lua");
 in
 {
-  home-manager.users.${cfg.username}.programs.neovim = {
-    enable = true;
-    defaultEditor = true;
+  home-manager.users = lib.mapAttrs (_: _: {
+    programs.neovim = {
+      enable = true;
+      defaultEditor = true;
 
-    withRuby = true;
-    withPython3 = true;
+      withRuby = true;
+      withPython3 = true;
 
-    extraPackages = with pkgs; [
-      fzf
-      ripgrep
-      fd
-    ];
+      extraPackages = with pkgs; [
+        fzf
+        ripgrep
+        fd
+      ];
 
-    plugins = with pkgs.vimPlugins; [
-      nvim-treesitter.withAllGrammars
-      nvim-autopairs
-      which-key-nvim
-      fzf-lua
-      (pkgs.vimUtils.buildVimPlugin {
-        pname = "review";
-        version = "0";
-        src = rootPath + "/home/.config/nvim/review.nvim";
-      })
-      nvim-lspconfig
-      nvim-tree-lua
-      tokyonight-nvim
-      (fromInput "barbar-nvim" { doCheck = false; })
-      (fromInput "feline-nvim" { doCheck = false; })
-      (fromInput "vim-yadi" { })
-      (fromInput "nvim-web-devicons" { })
-    ];
+      plugins = with pkgs.vimPlugins; [
+        nvim-treesitter.withAllGrammars
+        nvim-autopairs
+        which-key-nvim
+        fzf-lua
+        (pkgs.vimUtils.buildVimPlugin {
+          pname = "review";
+          version = "0";
+          src = rootPath + "/home/.config/nvim/review.nvim";
+        })
+        nvim-lspconfig
+        nvim-tree-lua
+        tokyonight-nvim
+        (fromInput "barbar-nvim" { doCheck = false; })
+        (fromInput "feline-nvim" { doCheck = false; })
+        (fromInput "vim-yadi" { })
+        (fromInput "nvim-web-devicons" { })
+      ];
 
-    initLua = nvimConfig;
-  };
+      initLua = nvimConfig;
+    };
+  }) (lib.filterAttrs (_: account: account.neovim) cfg.accounts);
 }

@@ -103,7 +103,7 @@ let
   };
 in
 lib.mkIf (cfg.gayming.enable && cfg.gayming.subUser) {
-  kp2pml30.subUsers = [ "games" ];
+  kp2pml30.accounts.${user} = { };
 
   users.users.${user} = {
     linger = true;
