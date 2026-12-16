@@ -83,6 +83,36 @@ let
           id = "schedule";
           name = "@deepseek-ai/dsh-schedule";
         }
+      ];
+    }
+    {
+      # native web_search needs a DeepSeek key, brave replaces it; preset rows only take preset-patch
+      insert =
+        map
+          (preset: {
+            id = "no-web-search-${preset}";
+            name = "@deepseek-harness-tui/dsh-tui/preset-patch";
+            config = {
+              inherit preset;
+              config.tool-web = {
+                search = false;
+                fetch = preset != "liangshen";
+              };
+            };
+          })
+          [
+            "standard"
+            "ptc"
+            "cordis"
+            "liangshen"
+          ];
+    }
+  ];
+
+  # MCP servers whose keys only the main user can read
+  mainUserPatch = [
+    {
+      insert = [
         {
           id = "mcp-brave";
           name = "@deepseek-ai/dsh-mcp-client";
@@ -117,28 +147,6 @@ let
           };
         }
       ];
-    }
-    {
-      # native web_search needs a DeepSeek key, brave replaces it; preset rows only take preset-patch
-      insert =
-        map
-          (preset: {
-            id = "no-web-search-${preset}";
-            name = "@deepseek-harness-tui/dsh-tui/preset-patch";
-            config = {
-              inherit preset;
-              config.tool-web = {
-                search = false;
-                fetch = preset != "liangshen";
-              };
-            };
-          })
-          [
-            "standard"
-            "ptc"
-            "cordis"
-            "liangshen"
-          ];
     }
   ];
 
@@ -209,6 +217,7 @@ let
     '';
   bundles = lib.mapAttrs mkBundle {
     dsh-local-bundle = patch;
+    dsh-main-user-bundle = mainUserPatch;
     dsh-tui-bundle = tuiPatch;
     dsh-headless-bundle = headlessPatch;
     dsh-acp-bundle = codexPatch;
@@ -264,31 +273,48 @@ in
 
     # store-managed, so in-app plugin add/toggle and dsh-tui's /update fail by design;
     # each profile's own cordis.patch.yml stays unmanaged, so in-app settings keep working
-    home-manager.users.${cfg.username}.home.file =
-      mkProfile "dsh-tui" [
-        "@deepseek-ai/dsh-base"
-        "@deepseek-harness-tui/dsh-tui"
-        "dsh-local-bundle"
-        "dsh-tui-bundle"
-      ]
-      // mkProfile "headless" [
-        "@deepseek-ai/dsh-base"
-        "@deepseek-ai/dsh-headless"
-        "dsh-local-bundle"
-        "dsh-headless-bundle"
-      ]
-      // mkProfile "acp" [
-        "@deepseek-ai/dsh-base"
-        "@deepseek-ai/dsh-acp-app"
-        "@openma/deepseek-harness-acp"
-        "dsh-local-bundle"
-        "dsh-acp-bundle"
-      ]
-      // {
-        # `dsh tui`; dsh-tui hard-codes its own profile name, so this is only an alias
-        ".dsh/profiles/tui".source =
-          config.home-manager.users.${cfg.username}.lib.file.mkOutOfStoreSymlink
-            "${config.users.users.${cfg.username}.home}/.dsh/profiles/dsh-tui";
-      };
+    home-manager.users = lib.mapAttrs (
+      name: _:
+      { config, ... }:
+      let
+        localBundles = [
+          "dsh-local-bundle"
+        ]
+        ++ lib.optional (name == cfg.username) "dsh-main-user-bundle";
+      in
+      {
+        home.file =
+          mkProfile "dsh-tui" (
+            [
+              "@deepseek-ai/dsh-base"
+              "@deepseek-harness-tui/dsh-tui"
+            ]
+            ++ localBundles
+            ++ [ "dsh-tui-bundle" ]
+          )
+          // mkProfile "headless" (
+            [
+              "@deepseek-ai/dsh-base"
+              "@deepseek-ai/dsh-headless"
+            ]
+            ++ localBundles
+            ++ [ "dsh-headless-bundle" ]
+          )
+          // mkProfile "acp" (
+            [
+              "@deepseek-ai/dsh-base"
+              "@deepseek-ai/dsh-acp-app"
+              "@openma/deepseek-harness-acp"
+            ]
+            ++ localBundles
+            ++ [ "dsh-acp-bundle" ]
+          )
+          // {
+            # `dsh tui`; dsh-tui hard-codes its own profile name, so this is only an alias
+            ".dsh/profiles/tui".source =
+              config.lib.file.mkOutOfStoreSymlink "${config.home.homeDirectory}/.dsh/profiles/dsh-tui";
+          };
+      }
+    ) (lib.filterAttrs (_: account: account.agent.enable) cfg.accounts);
   };
 }
