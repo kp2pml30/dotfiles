@@ -30,6 +30,8 @@ let
       "E501"
       "W191"
       "E101"
+      # ruff-format breaks lines there
+      "W503"
     ];
   } (builtins.readFile ./ram.py);
   ramCommand =
