@@ -115,7 +115,6 @@ in
     '';
 
   environment.systemPackages = with pkgs; [
-    exfat
     gptfdisk
     parted
     pciutils
