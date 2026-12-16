@@ -114,7 +114,8 @@ lib.mkIf (cfg.gayming.enable && cfg.gayming.subUser) {
 
   systemd.tmpfiles.rules = [
     "d ${pulseDir} 0700 ${cfg.username} ${config.users.users.${cfg.username}.group} -"
-    "a+ ${pulseDir} - - - - u:${user}:--x"
+    # Explicit mask: on reruns `d` zeroes it and `a+` would not recalculate it
+    "a+ ${pulseDir} - - - - u:${user}:--x,m::--x"
   ];
 
   # Still a full pulse client of the main user's audio: microphone and other apps' output included
