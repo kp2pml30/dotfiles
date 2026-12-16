@@ -24,34 +24,33 @@ let
 
   startMem = name: (guestConfig name).kp2pml30.vm.startMem;
   ballooned = lib.filter (name: startMem name != null) (builtins.attrNames cfg.vms);
-  # microvm.nix has no initialBalloonMem for qemu, and its microvm-balloon ignores QMP errors.
-  # The target sticks even when set before the guest loads its driver
-  inflateBalloon =
-    name:
-    pkgs.writeShellScript "vm-balloon-${name}" ''
-      export PATH=${
-        lib.makeBinPath [
-          pkgs.coreutils
-          pkgs.gnugrep
-          pkgs.socat
-        ]
-      }
-      qmp() {
-        printf '%s\n' '{"execute":"qmp_capabilities"}' \
-          '{"execute":"balloon","arguments":{"value":${toString (startMem name * 1024 * 1024)}}}' |
-          socat -t1 STDIO UNIX-CONNECT:${(guestConfig name).microvm.socket},shut-none
-      }
-      # qemu may not listen yet
-      for _ in {1..20}; do
-        reply=$(qmp 2>&1)
-        if [ "$(grep -c '"return"' <<<"$reply")" -eq 2 ]; then
-          exit 0
-        fi
-        sleep 0.5
-      done
-      echo "balloon not set, the guest keeps all its RAM: $reply" >&2
-      exit 1
-    '';
+  # microvm.nix has no initialBalloonMem for qemu, and its microvm-balloon ignores QMP errors
+  ram = pkgs.writers.writePython3Bin "vm-ram" {
+    flakeIgnore = [
+      "E501"
+      "W191"
+      "E101"
+    ];
+  } (builtins.readFile ./ram.py);
+  ramCommand =
+    command: name:
+    let
+      guest = guestConfig name;
+    in
+    lib.escapeShellArgs [
+      (lib.getExe ram)
+      command
+      "--dir"
+      "${config.microvm.stateDir}/${name}"
+      "--qmp"
+      guest.microvm.socket
+      "--min"
+      guest.kp2pml30.vm.minMem
+      "--start"
+      (startMem name)
+      "--max"
+      guest.kp2pml30.vm.mem
+    ];
 
   # Egress filtering for `isolate`: the firewall owns 1 static chain per VM, and the VM's
   # unit jumps to it from its own cgroup, which xt_cgroup resolves only while it exists
@@ -165,10 +164,22 @@ in
       "L+ /nix/var/nix/gcroots/microvms/${name}-booted - - - - ${config.microvm.stateDir}/${name}/booted"
     ]) (builtins.attrNames cfg.vms);
 
-    assertions = map (name: {
-      assertion = lib.stringLength (egressChain name) <= 28;
-      message = "kp2pml30.vms.${name}: name too long for its iptables chain";
-    }) isolated;
+    assertions =
+      map (name: {
+        assertion = lib.stringLength (egressChain name) <= 28;
+        message = "kp2pml30.vms.${name}: name too long for its iptables chain";
+      }) isolated
+      ++ map (
+        name:
+        let
+          inherit ((guestConfig name).kp2pml30.vm) minMem startMem mem;
+          onStep = mib: mib >= minMem && lib.mod (mib - minMem) 512 == 0;
+        in
+        {
+          assertion = onStep startMem && onStep mem && startMem <= mem;
+          message = "kp2pml30.vms.${name}: startMem and mem must lie on 512 MiB steps from minMem";
+        }
+      ) ballooned;
 
     # `vm-egress` holds the units' jumps, so a firewall reload keeps it
     networking.firewall.extraCommands = lib.mkIf (isolated != [ ]) (
@@ -188,6 +199,8 @@ in
 
     users.groups = {
       vm-builders = { };
+      # may resize guests through /run/vm-ram
+      vm-ram = { };
     }
     // lib.optionalAttrs (traversing != [ ]) { vm-homes.gid = data.gids.vm-homes; };
     users.users = perVm (
@@ -202,8 +215,52 @@ in
       }
     );
 
+    systemd.sockets = lib.listToAttrs (
+      map (
+        name:
+        lib.nameValuePair "vm-ram-${name}" {
+          description = "RAM control of MicroVM '${name}'";
+          wantedBy = [ "sockets.target" ];
+          listenStreams = [ "/run/vm-ram/${name}.sock" ];
+          socketConfig = {
+            SocketGroup = "vm-ram";
+            SocketMode = "0660";
+          };
+        }
+      ) ballooned
+    );
+
     systemd.services =
       lib.listToAttrs (
+        map (
+          name:
+          lib.nameValuePair "vm-ram-${name}" {
+            description = "RAM control of MicroVM '${name}'";
+            serviceConfig = {
+              ExecStart = ramCommand "serve" name;
+              # qemu's, which owns the QMP socket
+              User = "microvm";
+              Group = "kvm";
+              CapabilityBoundingSet = [ "" ];
+              LockPersonality = true;
+              NoNewPrivileges = true;
+              PrivateDevices = true;
+              PrivateNetwork = true;
+              PrivateTmp = true;
+              ProtectControlGroups = true;
+              ProtectHome = true;
+              ProtectKernelModules = true;
+              ProtectKernelTunables = true;
+              ProtectSystem = "strict";
+              ReadWritePaths = [ "${config.microvm.stateDir}/${name}" ];
+              RestrictAddressFamilies = [ "AF_UNIX" ];
+              RestrictNamespaces = true;
+              SystemCallArchitectures = "native";
+            };
+          }
+        ) ballooned
+      )
+      // lib.listToAttrs (
         map (
           name:
           let
@@ -247,7 +304,7 @@ in
           })
           (lib.mkIf (lib.elem name ballooned) {
             # `-`: a VM without its balloon beats no VM
-            serviceConfig.ExecStartPost = [ "-${inflateBalloon name}" ];
+            serviceConfig.ExecStartPost = [ "-${ramCommand "apply" name}" ];
           })
         ]
       )

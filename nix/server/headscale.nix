@@ -49,7 +49,7 @@ let
         ];
       }
       {
-        # the ya-coder harness uses mini's local models, and Prometheus federates mini's metrics
+        # the ya-coder harness uses mini's local models and resizes coder-mini, and Prometheus federates mini's metrics
         src = [ "nanopi-m5" ];
         dst = [ "tag:admin:${toString miniHttpPort}" ];
       }

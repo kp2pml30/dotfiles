@@ -1,5 +1,6 @@
 {
   config,
+  data,
   lib,
   pkgs,
   ...
@@ -144,9 +145,19 @@ in
           };
           # all of mini's metrics, for nanopi-m5's Prometheus
           "= /federate".proxyPass = "http://${local ports.prometheus}";
+          # for nanopi-m5's ya-coder harness
+          "= /vm-ram/coder-mini" = {
+            proxyPass = "http://unix:/run/vm-ram/coder-mini.sock:/";
+            extraConfig = ''
+              allow ${data.network.tailnet.nanopi-m5};
+              deny all;
+            '';
+          };
         };
       };
     };
+
+    users.users.nginx.extraGroups = [ "vm-ram" ];
 
     services.prometheus = {
       enable = true;

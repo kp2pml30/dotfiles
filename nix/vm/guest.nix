@@ -42,10 +42,15 @@ in
       type = lib.types.nullOr lib.types.ints.positive;
       default = null;
       description = ''
-        RAM in MiB left to the guest at start, the rest of `mem` being ballooned away. When out of
-        memory the guest takes it back, and keeps it until resized. To resize, run as root in
-        /var/lib/microvms/<name> on the host: `current/bin/microvm-balloon <MiB>`. Null means no balloon.
+        RAM in MiB left to the guest, the rest of `mem` being ballooned away, until the host's
+        /run/vm-ram/<name>.sock sets another target, which outlives the VM. When out of memory the
+        guest takes back what it needs, and keeps it until a target is set. Null means no balloon.
       '';
+    };
+    minMem = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 2048;
+      description = "Least RAM in MiB that a balloon may leave.";
     };
     vcpu = lib.mkOption {
       type = lib.types.ints.positive;
