@@ -24,6 +24,7 @@ IN_PROGRESS = (
 	'CHERRY_PICK_HEAD',
 	'REVERT_HEAD',
 )
+DIR = 'dir:'
 PORT = 'port:'
 # Below Linux's default ephemeral range, whose ports outgoing connections take at random
 PICKED_PORTS = range(20000, 32768)
@@ -85,14 +86,41 @@ def git(d: Path | str, *args: str) -> str | None:
 	return r.stdout.strip() if r.returncode == 0 else None
 
 
-def port_key(target: str) -> str | None:
-	"""Canonical key of a `port:<number>` target, None for a path."""
-	if not target.startswith(PORT):
-		return None
-	number = target.removeprefix(PORT)
-	if not re.fullmatch('[0-9]{1,5}', number) or not 1 <= int(number) <= 65535:
-		sys.exit(f'occupy: {target} is not a port')
-	return f'{PORT}{int(number)}'
+def split_target(target: str) -> tuple[str, str]:
+	"""Kind and ID of a `<kind>:<id>` target; a bare one is a directory."""
+	for kind in (DIR, PORT):
+		if target.startswith(kind):
+			return kind, target.removeprefix(kind)
+	return DIR, target
+
+
+def target_key(target: str, *, gone_ok: bool = False) -> str:
+	"""Registry key of a target; `gone_ok` accepts a directory that is no checkout, as a removed one."""
+	kind, ident = split_target(target)
+	if kind == PORT:
+		if not re.fullmatch('[0-9]{1,5}', ident) or not 1 <= int(ident) <= 65535:
+			sys.exit(f'occupy: {target} is not a port')
+		return f'{PORT}{int(ident)}'
+	if not ident:
+		sys.exit(f'occupy: {target or "an empty target"} names no directory')
+	p = Path(ident).expanduser()
+	if top := git(p, 'rev-parse', '--show-toplevel'):
+		return top
+	if not gone_ok:
+		sys.exit(f'occupy: {target} is not a git checkout')
+	try:
+		return str(p.resolve())
+	except FileNotFoundError:
+		sys.exit(
+			f'occupy: the current directory is gone, pass {target} as an absolute path'
+		)
+
+
+def show(key: str) -> str:
+	if key.startswith(PORT):
+		return key
+	home = str(Path.home())
+	return DIR + ('~' + key.removeprefix(home) if key.startswith(home + '/') else key)
 
 
 def bound_ports() -> dict[str, list[str]] | None:
@@ -122,18 +150,6 @@ def port_use(d: str, bound: dict[str, list[str]] | None) -> str:
 	return 'in use by ' + (', '.join(bound[d]) or 'a process we may not see')
 
 
-def norm(d: str) -> str:
-	if port := port_key(d):
-		return port
-	p = Path(d).expanduser().resolve()
-	return git(p, 'rev-parse', '--show-toplevel') or str(p)
-
-
-def short(d: str) -> str:
-	home = str(Path.home())
-	return '~' + d.removeprefix(home) if d.startswith(home + '/') else d
-
-
 def drop_stale(db: sqlite3.Connection, row: sqlite3.Row) -> bool:
 	"""False when another session was faster to drop or take over the claim."""
 	dropped = db.execute(
@@ -150,7 +166,7 @@ def live_claim(db: sqlite3.Connection, d: str) -> sqlite3.Row | None:
 	if not alive(row['pid'], row['pid_start']):
 		if drop_stale(db, row):
 			print(
-				f'occupy: released {d}, its session (pid {row["pid"]}) is gone: {row["note"]}',
+				f'occupy: released {show(d)}, its session (pid {row["pid"]}) is gone: {row["note"]}',
 				file=sys.stderr,
 			)
 		return None
@@ -279,7 +295,7 @@ def location(row: sqlite3.Row | dict) -> str:
 
 
 def held(d: str, row: sqlite3.Row) -> str:
-	return f'{d} is held by pid {row["pid"]} {location(row)}: {row["note"]}'
+	return f'{show(d)} is held by pid {row["pid"]} {location(row)}: {row["note"]}'
 
 
 def worktrees(d: Path) -> list[Path]:
@@ -328,11 +344,7 @@ def candidates(main: Path) -> list[str]:
 
 
 def cmd_claim(a) -> None:
-	d = port_key(a.target) or git(
-		Path(a.target).expanduser(), 'rev-parse', '--show-toplevel'
-	)
-	if d is None:
-		sys.exit(f'occupy: {a.target} is not a git checkout')
+	d = target_key(a.target)
 	db = connect()
 	me = me_row()
 	row = do_claim(db, d, a.note, me, force=a.force, fresh=True)
@@ -344,10 +356,27 @@ def cmd_claim(a) -> None:
 	bound = bound_ports() if d.startswith(PORT) else {}
 	if bound is None or d in bound:
 		print(f'occupy: {d}: {port_use(d, bound)}', file=sys.stderr)
-	print(d)
+	print(d.removeprefix(PORT))
 
 
-def cmd_port(a) -> None:
+def cmd_pick(a) -> None:
+	kind, ident = split_target(a.target)
+	if kind == PORT:
+		if ident:
+			sys.exit(f'occupy: `pick port:` chooses the port; `claim {a.target}` takes it')
+		pick_port(a.note)
+	else:
+		pick_checkout(repo_of(a.target), a.note)
+
+
+def repo_of(target: str) -> Path:
+	kind, ident = split_target(target)
+	if kind != DIR or not ident:
+		sys.exit(f'occupy: {target} names no repo')
+	return resolve_repo(ident)
+
+
+def pick_port(note: str) -> None:
 	db = connect()
 	me = me_row()
 	bound = bound_ports()
@@ -355,7 +384,7 @@ def cmd_port(a) -> None:
 		sys.exit('occupy: cannot tell which ports are free, no `ss` in PATH')
 	for number in PICKED_PORTS:
 		d = f'{PORT}{number}'
-		if d in bound or do_claim(db, d, a.note, me, fresh=True):
+		if d in bound or do_claim(db, d, note, me, fresh=True):
 			continue
 		# Its last holder may have bound it since the scan, then released the claim
 		if d in bound_ports():
@@ -366,8 +395,7 @@ def cmd_port(a) -> None:
 	sys.exit(f'occupy: no free port in {PICKED_PORTS[0]}-{PICKED_PORTS[-1]}')
 
 
-def cmd_pick(a) -> None:
-	main = resolve_repo(a.repo)
+def pick_checkout(main: Path, note: str) -> None:
 	db = connect()
 	me = me_row()
 	skipped = []
@@ -376,24 +404,24 @@ def cmd_pick(a) -> None:
 			skipped.append(held(d, row))
 			continue
 		if why := unsafe_state(d):
-			skipped.append(f'{d}: {why}')
+			skipped.append(f'{show(d)}: {why}')
 			continue
 		if procs := busy_procs(d, me['pid']):
-			skipped.append(f'{d}: in use by {", ".join(procs[:3])}')
+			skipped.append(f'{show(d)}: in use by {", ".join(procs[:3])}')
 			continue
-		if row := do_claim(db, d, a.note, me, fresh=True):
+		if row := do_claim(db, d, note, me, fresh=True):
 			skipped.append(held(d, row))
 			continue
 		print(d)
 		return
 	print('\n'.join(skipped), file=sys.stderr)
 	sys.exit(
-		f'occupy: no free checkout of {a.repo}; create one with `new {a.repo} <slug> <ref> <note>`'
+		f'occupy: no free checkout of {main.name}; create one with `new {show(str(main))} <slug> <ref> <note>`'
 	)
 
 
 def cmd_new(a) -> None:
-	main = resolve_repo(a.repo)
+	main = repo_of(a.target)
 	dest = main.parent / f'{main.name}-{a.slug}'
 	if dest.exists():
 		sys.exit(f'occupy: {dest} already exists')
@@ -415,12 +443,12 @@ def cmd_new(a) -> None:
 def cmd_release(a) -> None:
 	db = connect()
 	me = me_row()
-	if not a.target:
+	if a.target is None:
 		drop_claims(db, me)
 		return
-	d = norm(a.target)
+	d = target_key(a.target, gone_ok=True)
 	if drop_claims(db, me, d) == 0:
-		sys.exit(f'occupy: {d} is not held by this session')
+		sys.exit(f'occupy: {show(d)} is not held by this session')
 
 
 def cmd_list(a) -> None:
@@ -434,7 +462,12 @@ def cmd_list(a) -> None:
 			r['used_by'] = (bound or {}).get(r['dir'], [])
 		out.append(r)
 	if a.json:
-		print(json.dumps(out, indent=2))
+		rows = []
+		for r in out:
+			key = r.pop('dir')
+			target = key if key.startswith(PORT) else DIR + key
+			rows.append({'target': target, **r})
+		print(json.dumps(rows, indent=2))
 		return
 	for r in out:
 		age = int((time.time() - r['since']) / 60)
@@ -442,7 +475,7 @@ def cmd_list(a) -> None:
 		if 'in_use' in r:
 			use = f'[{port_use(r["dir"], bound)}] '
 		print(
-			f'{r["state"]:5} {short(r["dir"]):50} pid={r["pid"]:<8} {location(r):28} {age}m  {use}{r["note"]}'
+			f'{r["state"]:5} {show(r["dir"]):50} pid={r["pid"]:<8} {location(r):28} {age}m  {use}{r["note"]}'
 		)
 
 
@@ -457,7 +490,7 @@ def cmd_gc(a) -> None:
 		if r['dir'].startswith(PORT) and (bound is None or r['dir'] in bound):
 			print(f'kept stale {r["dir"]}: {port_use(r["dir"], bound)}')
 		elif drop_stale(db, r):
-			print(f'released stale {r["dir"]}')
+			print(f'released stale {show(r["dir"])}')
 
 
 def cmd_session_start(a) -> None:
@@ -483,9 +516,9 @@ def cmd_session_start(a) -> None:
 		'This session still holds checkouts or ports claimed before the context was cleared (see the occupy skill):'
 	)
 	for r in rows:
-		print(f'- {r["dir"]}: {r["note"]}')
+		print(f'- {show(r["dir"])}: {r["note"]}')
 	print(
-		'Keep the ones your task needs and release the rest: ~/.claude/skills/occupy/occupy.py release <dir or port:number>'
+		'Keep the ones your task needs and release the rest: ~/.claude/skills/occupy/occupy.py release <target>'
 	)
 
 
@@ -493,36 +526,37 @@ def main() -> None:
 	p = argparse.ArgumentParser(
 		prog='occupy',
 		description='Claim checkouts and ports so concurrent Claude sessions do not collide',
+		epilog='TARGET is dir:PATH or port:NUMBER; without a kind it is a path',
 	)
 	sub = p.add_subparsers(required=True)
 
 	s = sub.add_parser(
 		'pick',
-		help='claim a free clean checkout of REPO (worktrees first, main checkout last)',
+		help='claim any free target of a kind and print it: a port, or a clean checkout of a repo',
 	)
 	s.add_argument(
-		'repo',
-		help='path to a checkout, or a clone name looked up from the current directory upwards',
+		'target',
+		metavar='KIND:[REPO]',
+		help='port:, or dir:REPO (worktrees first, main checkout last), where REPO is a path to a checkout '
+		'or a clone name looked up from the current directory upwards',
 	)
 	s.add_argument('note', help='what you are doing there')
 	s.set_defaults(fn=cmd_pick)
 
 	s = sub.add_parser(
 		'new',
-		help='add worktree REPO-SLUG beside the main checkout at REF (detached) and claim it',
+		help='add worktree <repo>-SLUG beside the main checkout at REF (detached) and claim it',
 	)
-	s.add_argument('repo')
+	s.add_argument('target', metavar='dir:REPO')
 	s.add_argument('slug')
 	s.add_argument('ref')
 	s.add_argument('note')
 	s.set_defaults(fn=cmd_new)
 
-	s = sub.add_parser('port', help='claim a free port and print its number')
-	s.add_argument('note', help='what will listen there')
-	s.set_defaults(fn=cmd_port)
-
-	s = sub.add_parser('claim', help='claim a specific checkout or port')
-	s.add_argument('target', help='path in a checkout, or port:NUMBER')
+	s = sub.add_parser(
+		'claim', help='claim a specific TARGET and print its path or number'
+	)
+	s.add_argument('target', help='dir:PATH in a checkout, or port:NUMBER')
 	s.add_argument('note')
 	s.add_argument(
 		'--force',
@@ -532,14 +566,16 @@ def main() -> None:
 	s.set_defaults(fn=cmd_claim)
 
 	s = sub.add_parser('release', help='release TARGET, or every claim of this session')
-	s.add_argument('target', nargs='?', help='path in a checkout, or port:NUMBER')
+	s.add_argument('target', nargs='?', help='dir:PATH in a checkout, or port:NUMBER')
 	s.set_defaults(fn=cmd_release)
 
 	s = sub.add_parser('list', help='show claims')
 	s.add_argument('--json', action='store_true')
 	s.set_defaults(fn=cmd_list)
 
-	s = sub.add_parser('gc', help='drop claims of dead sessions')
+	s = sub.add_parser(
+		'gc', help='drop claims of dead sessions, except on ports still in use'
+	)
 	s.set_defaults(fn=cmd_gc)
 
 	s = sub.add_parser('session-start', help='hook: report claims that survived /clear')
