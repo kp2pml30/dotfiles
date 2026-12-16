@@ -1,6 +1,6 @@
 ---
 name: occupy
-description: Claim git checkouts so that concurrent Claude sessions on this machine do not collide. Use before modifying files, building or switching branches in a git checkout, when you need a free checkout or worktree of a repo others may be using, or when asked who holds a checkout.
+description: Claim git checkouts and ports so that concurrent Claude sessions on this machine do not collide. Use before modifying files, building or switching branches in a git checkout, when you need a free checkout or worktree of a repo others may be using, before starting a server on a port, or when asked who holds a checkout or port.
 ---
 
 # Occupying Checkouts
@@ -31,9 +31,23 @@ upwards: the nearest parent with a matching clone in it, or 1 level below it, wi
 	path. Subagents must not release
 7. Claim even if you only `cd` in: the Bash tool's cwd resets, so nothing else reveals your presence
 
+# Occupying Ports
+
+1. Need any port: `port "<what will listen>"` prints the number of a claimed port that nothing uses. Call it once per port
+2. Need a specific port: `claim port:<number> "<what>"`. It also succeeds when an unclaimed process uses the port, and names
+	that process if it is yours to see: find out whose it is before stopping it
+3. Stopped the server: `release port:<number>`
+
 # Finding the Holder
 
-`list` shows who holds what, `list --json` adds the Claude session ID; `gc` drops claims of dead sessions.
+`list` shows who holds what, `list --json` adds the Claude session ID; `gc` drops claims of dead sessions, except on ports
+still in use.
+
+The holder may be gone in 2 ways:
+
+- `stale`: its session ended. Claiming the target takes it over and tells whose it was. A server it left behind still uses the
+	port
+- `live` port marked `not in use`: the session is there, but its server is not running, maybe not yet. Ask before taking it
 
 Claims made inside Herdr record its session, workspace, tab and pane as of the claim. To look at a holder:
 

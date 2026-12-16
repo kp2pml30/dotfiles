@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """
-Claim registry for git checkouts, shared by concurrent Claude sessions.
+Claim registry for git checkouts and ports, shared by concurrent Claude sessions.
 """
 
 import argparse
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -23,6 +24,9 @@ IN_PROGRESS = (
 	'CHERRY_PICK_HEAD',
 	'REVERT_HEAD',
 )
+PORT = 'port:'
+# Below Linux's default ephemeral range, whose ports outgoing connections take at random
+PICKED_PORTS = range(20000, 32768)
 
 
 def proc_start(pid: int) -> int | None:
@@ -56,6 +60,7 @@ def connect() -> sqlite3.Connection:
 	DB.parent.mkdir(parents=True, exist_ok=True)
 	db = sqlite3.connect(DB, timeout=30, isolation_level=None)
 	db.row_factory = sqlite3.Row
+	# `dir` is a checkout path or `port:<number>`
 	db.execute("""
 		create table if not exists claims (
 			dir text primary key,
@@ -80,7 +85,46 @@ def git(d: Path | str, *args: str) -> str | None:
 	return r.stdout.strip() if r.returncode == 0 else None
 
 
+def port_key(target: str) -> str | None:
+	"""Canonical key of a `port:<number>` target, None for a path."""
+	if not target.startswith(PORT):
+		return None
+	number = target.removeprefix(PORT)
+	if not re.fullmatch('[0-9]{1,5}', number) or not 1 <= int(number) <= 65535:
+		sys.exit(f'occupy: {target} is not a port')
+	return f'{PORT}{int(number)}'
+
+
+def bound_ports() -> dict[str, list[str]] | None:
+	"""
+	Port keys with a TCP listener or a UDP socket, and the processes we may see behind them.
+
+	None without `ss`, as in a pure Nix shell.
+	"""
+	try:
+		r = subprocess.run(['ss', '-Hltunp'], check=True, stdout=subprocess.PIPE, text=True)
+	except FileNotFoundError:
+		return None
+	found: dict[str, list[str]] = {}
+	for ln in r.stdout.splitlines():
+		procs = found.setdefault(PORT + ln.split()[4].rsplit(':', 1)[1], [])
+		for comm, pid in re.findall(r'\("([^"]*)",pid=(\d+)', ln):
+			if (proc := f'{comm}:{pid}') not in procs:
+				procs.append(proc)
+	return found
+
+
+def port_use(d: str, bound: dict[str, list[str]] | None) -> str:
+	if bound is None:
+		return 'use unknown, no `ss` in PATH'
+	if d not in bound:
+		return 'not in use'
+	return 'in use by ' + (', '.join(bound[d]) or 'a process we may not see')
+
+
 def norm(d: str) -> str:
+	if port := port_key(d):
+		return port
 	p = Path(d).expanduser().resolve()
 	return git(p, 'rev-parse', '--show-toplevel') or str(p)
 
@@ -90,15 +134,25 @@ def short(d: str) -> str:
 	return '~' + d.removeprefix(home) if d.startswith(home + '/') else d
 
 
+def drop_stale(db: sqlite3.Connection, row: sqlite3.Row) -> bool:
+	"""False when another session was faster to drop or take over the claim."""
+	dropped = db.execute(
+		'delete from claims where dir = ? and pid = ? and pid_start = ?',
+		(row['dir'], row['pid'], row['pid_start']),
+	)
+	return dropped.rowcount == 1
+
+
 def live_claim(db: sqlite3.Connection, d: str) -> sqlite3.Row | None:
 	row = db.execute('select * from claims where dir = ?', (d,)).fetchone()
 	if row is None:
 		return None
 	if not alive(row['pid'], row['pid_start']):
-		db.execute(
-			'delete from claims where dir = ? and pid = ? and pid_start = ?',
-			(d, row['pid'], row['pid_start']),
-		)
+		if drop_stale(db, row):
+			print(
+				f'occupy: released {d}, its session (pid {row["pid"]}) is gone: {row["note"]}',
+				file=sys.stderr,
+			)
 		return None
 	return row
 
@@ -274,9 +328,11 @@ def candidates(main: Path) -> list[str]:
 
 
 def cmd_claim(a) -> None:
-	d = git(Path(a.dir).expanduser(), 'rev-parse', '--show-toplevel')
+	d = port_key(a.target) or git(
+		Path(a.target).expanduser(), 'rev-parse', '--show-toplevel'
+	)
 	if d is None:
-		sys.exit(f'occupy: {a.dir} is not a git checkout')
+		sys.exit(f'occupy: {a.target} is not a git checkout')
 	db = connect()
 	me = me_row()
 	row = do_claim(db, d, a.note, me, force=a.force, fresh=True)
@@ -285,7 +341,29 @@ def cmd_claim(a) -> None:
 		row = do_claim(db, d, a.note, me)
 	if row:
 		sys.exit('occupy: ' + held(d, row))
+	bound = bound_ports() if d.startswith(PORT) else {}
+	if bound is None or d in bound:
+		print(f'occupy: {d}: {port_use(d, bound)}', file=sys.stderr)
 	print(d)
+
+
+def cmd_port(a) -> None:
+	db = connect()
+	me = me_row()
+	bound = bound_ports()
+	if bound is None:
+		sys.exit('occupy: cannot tell which ports are free, no `ss` in PATH')
+	for number in PICKED_PORTS:
+		d = f'{PORT}{number}'
+		if d in bound or do_claim(db, d, a.note, me, fresh=True):
+			continue
+		# Its last holder may have bound it since the scan, then released the claim
+		if d in bound_ports():
+			drop_claims(db, me, d)
+			continue
+		print(number)
+		return
+	sys.exit(f'occupy: no free port in {PICKED_PORTS[0]}-{PICKED_PORTS[-1]}')
 
 
 def cmd_pick(a) -> None:
@@ -337,34 +415,48 @@ def cmd_new(a) -> None:
 def cmd_release(a) -> None:
 	db = connect()
 	me = me_row()
-	if not a.dir:
+	if not a.target:
 		drop_claims(db, me)
 		return
-	d = norm(a.dir)
+	d = norm(a.target)
 	if drop_claims(db, me, d) == 0:
 		sys.exit(f'occupy: {d} is not held by this session')
 
 
 def cmd_list(a) -> None:
 	rows = connect().execute('select * from claims order by dir').fetchall()
-	out = [
-		{**dict(r), 'state': 'live' if alive(r['pid'], r['pid_start']) else 'stale'}
-		for r in rows
-	]
+	bound = bound_ports() if any(r['dir'].startswith(PORT) for r in rows) else {}
+	out = []
+	for r in rows:
+		r = {**dict(r), 'state': 'live' if alive(r['pid'], r['pid_start']) else 'stale'}
+		if r['dir'].startswith(PORT):
+			r['in_use'] = None if bound is None else r['dir'] in bound
+			r['used_by'] = (bound or {}).get(r['dir'], [])
+		out.append(r)
 	if a.json:
 		print(json.dumps(out, indent=2))
 		return
 	for r in out:
 		age = int((time.time() - r['since']) / 60)
+		use = ''
+		if 'in_use' in r:
+			use = f'[{port_use(r["dir"], bound)}] '
 		print(
-			f'{r["state"]:5} {short(r["dir"]):50} pid={r["pid"]:<8} {location(r):28} {age}m  {r["note"]}'
+			f'{r["state"]:5} {short(r["dir"]):50} pid={r["pid"]:<8} {location(r):28} {age}m  {use}{r["note"]}'
 		)
 
 
 def cmd_gc(a) -> None:
 	db = connect()
-	for r in db.execute('select * from claims').fetchall():
-		if not alive(r['pid'], r['pid_start']) and live_claim(db, r['dir']) is None:
+	rows = db.execute('select * from claims').fetchall()
+	bound = bound_ports() if any(r['dir'].startswith(PORT) for r in rows) else {}
+	for r in rows:
+		if alive(r['pid'], r['pid_start']):
+			continue
+		# The claim is the only record of who left the server behind
+		if r['dir'].startswith(PORT) and (bound is None or r['dir'] in bound):
+			print(f'kept stale {r["dir"]}: {port_use(r["dir"], bound)}')
+		elif drop_stale(db, r):
 			print(f'released stale {r["dir"]}')
 
 
@@ -388,19 +480,19 @@ def cmd_session_start(a) -> None:
 	if not rows:
 		return
 	print(
-		'This session still holds checkouts claimed before the context was cleared (see the occupy skill):'
+		'This session still holds checkouts or ports claimed before the context was cleared (see the occupy skill):'
 	)
 	for r in rows:
 		print(f'- {r["dir"]}: {r["note"]}')
 	print(
-		'Keep the ones your task needs and release the rest: ~/.claude/skills/occupy/occupy.py release <dir>'
+		'Keep the ones your task needs and release the rest: ~/.claude/skills/occupy/occupy.py release <dir or port:number>'
 	)
 
 
 def main() -> None:
 	p = argparse.ArgumentParser(
 		prog='occupy',
-		description='Claim checkouts so concurrent Claude sessions do not collide',
+		description='Claim checkouts and ports so concurrent Claude sessions do not collide',
 	)
 	sub = p.add_subparsers(required=True)
 
@@ -425,8 +517,12 @@ def main() -> None:
 	s.add_argument('note')
 	s.set_defaults(fn=cmd_new)
 
-	s = sub.add_parser('claim', help='claim a specific checkout')
-	s.add_argument('dir')
+	s = sub.add_parser('port', help='claim a free port and print its number')
+	s.add_argument('note', help='what will listen there')
+	s.set_defaults(fn=cmd_port)
+
+	s = sub.add_parser('claim', help='claim a specific checkout or port')
+	s.add_argument('target', help='path in a checkout, or port:NUMBER')
 	s.add_argument('note')
 	s.add_argument(
 		'--force',
@@ -435,8 +531,8 @@ def main() -> None:
 	)
 	s.set_defaults(fn=cmd_claim)
 
-	s = sub.add_parser('release', help='release DIR, or every claim of this session')
-	s.add_argument('dir', nargs='?')
+	s = sub.add_parser('release', help='release TARGET, or every claim of this session')
+	s.add_argument('target', nargs='?', help='path in a checkout, or port:NUMBER')
 	s.set_defaults(fn=cmd_release)
 
 	s = sub.add_parser('list', help='show claims')
