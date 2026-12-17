@@ -11,8 +11,8 @@ let
   ports = cfg.ports;
   inherit (data.network.addresses.zulip) fqdn;
   mailHost = "mail.${data.mail.domain}";
-  # Any bot sends from here; submissions lets the login use no other sender
-  sender = "robo-kira@${data.mail.domain}";
+  # submissions lets the login use no other sender
+  sender = "noreply@${data.mail.domain}";
 
   network = "zulip";
   iface = "br-zulip";
@@ -163,7 +163,7 @@ let
         CONFIG_application_server__uwsgi_processes = "3";
       };
       volumes = map mountSecret passwords ++ [
-        "/run/secrets/mail/robo-kira.pass:${secretPath "email"}:ro"
+        "/run/secrets/mail/noreply.pass:${secretPath "email"}:ro"
         "${stateDir}/data:/data"
       ];
       extraOptions = [
