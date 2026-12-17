@@ -18,6 +18,8 @@ in
         config /run/secrets/vpn/genlayer.ovpn
         # Only GenLayer's own routes go through the tunnel
         pull-filter ignore "redirect-gateway"
+        # Larger packets get lost on the way, which hangs TLS handshakes
+        mssfix 1400 fixed
         script-security 2
         up ${updateResolved}
         up-restart
