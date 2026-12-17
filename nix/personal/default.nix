@@ -68,6 +68,7 @@ in
     ./sync-files.nix
     ./ssh-hosts.nix
     ../xray.nix
+    ../genlayer-vpn.nix
   ];
 
   config = {

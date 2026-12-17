@@ -395,6 +395,8 @@
                 xray-client = true;
                 xray-client-id = "mini";
 
+                genlayer-vpn = true;
+
                 headscale-client.enable = true;
 
                 boot.efiGrub = true;
