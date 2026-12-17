@@ -11,6 +11,7 @@ let
   fcfg = config.services.forgejo;
   fqdn = data.network.addresses.forgejo.fqdn;
   tun = data.network.tunnel;
+  sender = "noreply@${data.mail.domain}";
 
   # vdsina's sshd authenticates git users against nanopi-m5 and forwards the
   # session there; the relay key only reaches this dispatcher
@@ -84,7 +85,20 @@ lib.mkMerge [
           HTTP_ADDR = "127.0.0.1";
           HTTP_PORT = ports.forgejo;
         };
-        service.DISABLE_REGISTRATION = true;
+        service = {
+          DISABLE_REGISTRATION = true;
+          ENABLE_NOTIFY_MAIL = true;
+        };
+        # Copied into an account when it is created; users opt in at /user/settings/account
+        admin.DEFAULT_EMAIL_NOTIFICATIONS = "disabled";
+        mailer = {
+          ENABLED = true;
+          PROTOCOL = "smtps";
+          SMTP_ADDR = "mail.${data.mail.domain}";
+          SMTP_PORT = 465;
+          USER = sender;
+          FROM = "Forgejo <${sender}>";
+        };
         # Upstream default minus repo.actions; enable per repo when wanted
         repository.DEFAULT_REPO_UNITS = lib.concatStringsSep "," [
           "repo.code"
@@ -100,6 +114,12 @@ lib.mkMerge [
         # Local only: the public vhost hides it
         metrics.ENABLED = true;
       };
+      secrets.mailer.PASSWD = "/run/secrets/mail/noreply.pass";
+    };
+
+    systemd.services.forgejo = {
+      requires = [ "decrypt-secrets.service" ];
+      after = [ "decrypt-secrets.service" ];
     };
   })
 
