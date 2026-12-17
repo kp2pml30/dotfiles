@@ -138,8 +138,8 @@ let
       ports = [ "127.0.0.1:${toString ports.zulip}:80" ];
       environment = {
         SETTING_EXTERNAL_HOST = fqdn;
-        # Also the From of some mails, so it must be the login's own
-        SETTING_ZULIP_ADMINISTRATOR = sender;
+        # Some mails show it as From, but their envelope sender is still noreply
+        SETTING_ZULIP_ADMINISTRATOR = "zulip-admin@${data.mail.domain}";
         TRUST_GATEWAY_IP = "True";
 
         SETTING_REMOTE_POSTGRES_HOST = "zulip-database";
@@ -154,6 +154,10 @@ let
         SETTING_NOREPLY_EMAIL_ADDRESS = sender;
         SETTING_SERVER_EMAIL = sender;
         SETTING_ADD_TOKENS_TO_NOREPLY_ADDRESS = "False";
+
+        # Needs `manage.py register_server` once; phones get end-to-end encrypted payloads
+        SETTING_ZULIP_SERVICE_PUSH_NOTIFICATIONS = "True";
+        SETTING_ZULIP_SERVICE_SUBMIT_USAGE_STATISTICS = "False";
 
         SETTING_MAX_FILE_UPLOAD_SIZE = toString uploadLimitMb;
         # vdsina's TLS terminator hides client addresses, so per-IP limits are shared by everyone
