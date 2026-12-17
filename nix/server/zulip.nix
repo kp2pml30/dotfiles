@@ -56,10 +56,6 @@ let
     in
     # Only official images have no namespace; a retired tag has no manifest entry and no longer moves
     if lib.hasInfix "/" name then tag else lib.head aliases;
-  # Tagged by major version only, so it is pinned by hand
-  postgresqlMajor = "14";
-  postgresqlImage = "zulip/zulip-postgresql:${postgresqlMajor}";
-  postgresqlDigest = "sha256:e71ba8616fa42cdc1b248f51263d9290c29681cb8c1992eb9b498af0bb656b29";
 
   postgresqlPort = config.services.postgresql.settings.port;
   # Dictionaries of Zulip's full-text search
@@ -85,20 +81,18 @@ let
     CREATE SCHEMA IF NOT EXISTS zulip AUTHORIZATION zulip;
   '';
 
-  containers = {
-    zulip-database = {
-      image = "${postgresqlImage}@${postgresqlDigest}";
-      environment = {
-        POSTGRES_DB = "zulip";
-        POSTGRES_USER = "zulip";
-        POSTGRES_PASSWORD_FILE = secretPath "postgres";
-      };
-      volumes = [
-        (mountSecret "postgres")
-        "${stateDir}/postgresql-${postgresqlMajor}:/var/lib/postgresql/data"
-      ];
-    };
+  # The image's own pg_dump refuses newer servers, and Zulip picks the client by major version.
+  # It carries its closure, so that the container does not see the host's store
+  postgresql = config.services.postgresql.package;
+  databaseClient = pkgs.runCommand "zulip-postgresql-client" { } ''
+    mkdir -p $out/bin $out/store
+    xargs cp -at $out/store <${pkgs.closureInfo { rootPaths = [ postgresql ]; }}/store-paths
+    for tool in pg_dump pg_isready pg_restore psql; do
+      ln -s ${postgresql}/bin/$tool $out/bin/
+    done
+  '';
 
+  containers = {
     zulip-memcached = {
       image = images.memcached;
       environment = {
@@ -154,7 +148,6 @@ let
     zulip = {
       image = images."ghcr.io/zulip/zulip-server";
       dependsOn = [
-        "zulip-database"
         "zulip-memcached"
         "zulip-rabbitmq"
         "zulip-redis"
@@ -166,7 +159,8 @@ let
         SETTING_ZULIP_ADMINISTRATOR = "zulip-admin@${data.mail.domain}";
         TRUST_GATEWAY_IP = "True";
 
-        SETTING_REMOTE_POSTGRES_HOST = "zulip-database";
+        SETTING_REMOTE_POSTGRES_HOST = gateway;
+        SETTING_REMOTE_POSTGRES_PORT = toString postgresqlPort;
         SETTING_MEMCACHED_LOCATION = "zulip-memcached:11211";
         SETTING_RABBITMQ_HOST = "zulip-rabbitmq";
         SETTING_REDIS_HOST = "zulip-redis";
@@ -193,6 +187,8 @@ let
       volumes = map mountSecret passwords ++ [
         "/run/secrets/mail/noreply.pass:${secretPath "email"}:ro"
         "${stateDir}/data:/data"
+        "${databaseClient}/store:/nix/store:ro"
+        "${databaseClient}/bin:/usr/lib/postgresql/${lib.versions.major postgresql.version}/bin:ro"
       ];
       extraOptions = [
         "--add-host=${mailHost}:${gateway}"
@@ -217,12 +213,6 @@ lib.mkMerge [
           {
             assertion = cfg.tunnel == "host";
             message = "zulip is served to vdsina over the tunnel";
-          }
-          {
-            assertion = images."zulip/zulip-postgresql" == postgresqlImage;
-            message = "zulip: docker-zulip moved to ${
-              images."zulip/zulip-postgresql"
-            }; bumping postgresqlMajor starts an empty database, so dump the old one first and restore it with the container's `app:restore`";
           }
         ];
 
@@ -360,8 +350,11 @@ lib.mkMerge [
               "zulip-setup.service"
               "decrypt-secrets.service"
             ];
+            # Not required: Zulip reconnects by itself when PostgreSQL restarts
+            wants = [ "zulip-database-setup.service" ];
             after = [
               "zulip-setup.service"
+              "zulip-database-setup.service"
               "decrypt-secrets.service"
             ];
             serviceConfig.RestartSec = 30;
