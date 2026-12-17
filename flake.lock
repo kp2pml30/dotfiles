@@ -140,6 +140,38 @@
         "url": "https://git.kp2pml30.moe/ya/directional-ui"
       }
     },
+    "docker-official-images": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797463887,
+        "narHash": "sha256-BfxmjNgApPlLwlstir7W0mcsOeITR8PSOrk/gAq7fi0=",
+        "owner": "docker-library",
+        "repo": "official-images",
+        "rev": "a6aa1ebe96ab62e09d5741abd0f68b779d9e20d2",
+        "type": "github"
+      },
+      "original": {
+        "owner": "docker-library",
+        "repo": "official-images",
+        "type": "github"
+      }
+    },
+    "docker-zulip": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797007114,
+        "narHash": "sha256-1kMHTVjSqMPMI4YEaMQ7l+gzsZ3JCBmUP3yZ56lbIlI=",
+        "owner": "zulip",
+        "repo": "docker-zulip",
+        "rev": "a47d2e4eb471bb7bde3b6772c0afd65e2008ee7f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zulip",
+        "repo": "docker-zulip",
+        "type": "github"
+      }
+    },
     "dotfiles-private": {
       "inputs": {
         "git-hooks": [
@@ -555,6 +587,8 @@
         "code-flake": "code-flake",
         "codex-models": "codex-models",
         "deficient": "deficient",
+        "docker-official-images": "docker-official-images",
+        "docker-zulip": "docker-zulip",
         "dotfiles-private": "dotfiles-private",
         "feline-nvim": "feline-nvim",
         "flake-utils": "flake-utils",

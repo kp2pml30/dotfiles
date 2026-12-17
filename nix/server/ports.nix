@@ -144,6 +144,12 @@
       description = "llama.cpp embeddings, localhost";
     };
 
+    zulip = lib.mkOption {
+      type = lib.types.int;
+      default = 8035;
+      description = "Zulip, localhost behind nginx";
+    };
+
     grafana = lib.mkOption {
       type = lib.types.int;
       default = 8032;

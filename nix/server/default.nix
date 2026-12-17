@@ -25,6 +25,8 @@ in
     forgejo-relay = lib.mkEnableOption "public forgejo front relaying HTTP and ssh to nanopi-m5";
     hooks = lib.mkEnableOption "webhooks and mail classifier";
     hooks-relay = lib.mkEnableOption "public hooks front relaying to nanopi-m5";
+    zulip = lib.mkEnableOption "Zulip chat in containers";
+    zulip-relay = lib.mkEnableOption "public zulip front relaying to nanopi-m5";
 
     tunnel = lib.mkOption {
       type = lib.types.nullOr (
@@ -84,6 +86,7 @@ in
     ./xray.nix
     ./headscale.nix
     ./minecraft.nix
+    ./zulip.nix
     ./tailnet-services.nix
     ./canaries.nix
     ./mail/relay.nix

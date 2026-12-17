@@ -13,7 +13,7 @@ let
 in
 lib.mkIf cfg.minecraft (
   lib.mkMerge [
-    (import ./isolated-container.nix lib iface)
+    (import ./isolated-container.nix { inherit lib iface; })
     {
       # Its own tailnet node, enrolled once by hand with a `--tags tag:public-server` key in a file:
       # nixos-container run minecraft -- tailscale login --login-server=https://wg.kp2pml30.moe --auth-key=file:<path>

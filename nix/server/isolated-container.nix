@@ -1,4 +1,11 @@
-lib: iface:
+{
+  lib,
+  iface,
+  # Off for Docker's bridges, which Docker masquerades itself
+  nat ? true,
+  # TCP ports of the host it may connect to
+  hostPorts ? [ ],
+}:
 let
   # Internet only: not the host, the LAN, Docker's bridges or the tailnet via the host
   privateRanges = [
@@ -12,7 +19,8 @@ let
   rules =
     map (net: {
       cmd = "iptables";
-      rule = "FORWARD -i ${iface} -d ${net} -j DROP";
+      # With br_netfilter, a bridge's own traffic passes here too
+      rule = "FORWARD -i ${iface} ! -o ${iface} -d ${net} -j DROP";
     }) privateRanges
     ++ [
       {
@@ -23,10 +31,15 @@ let
         cmd = "ip46tables";
         rule = "INPUT -i ${iface} -m conntrack ! --ctstate ESTABLISHED,RELATED -j DROP";
       }
-    ];
+    ]
+    # Each is inserted at the top, so these end up before the drop
+    ++ map (port: {
+      cmd = "iptables";
+      rule = "INPUT -i ${iface} -p tcp --dport ${toString port} -j ACCEPT";
+    }) hostPorts;
 in
 {
-  networking.nat = {
+  networking.nat = lib.mkIf nat {
     enable = true;
     internalInterfaces = [ iface ];
   };

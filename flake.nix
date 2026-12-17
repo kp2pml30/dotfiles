@@ -102,6 +102,16 @@
       flake = false;
     };
 
+    # Image versions for nix/server/zulip.nix; main names the latest release
+    docker-zulip = {
+      url = "github:zulip/docker-zulip";
+      flake = false;
+    };
+    docker-official-images = {
+      url = "github:docker-library/official-images";
+      flake = false;
+    };
+
     # DDR v1.09 / BL31 v1.20, confirmed to train the 16GB LPDDR5 NanoPi M5; bump on purpose only
     rkbin = {
       url = "github:rockchip-linux/rkbin/74213af1e952c4683d2e35952507133b61394862";
@@ -283,6 +293,7 @@
                 nginx = true;
                 forgejo-relay = true;
                 hooks-relay = true;
+                zulip-relay = true;
                 nix-cache = true;
                 xray = true;
                 headscale = true;
@@ -307,7 +318,12 @@
           ];
 
           specialArgs = {
-            inherit kp2pml30-moe kp2pml30-moe-backend data;
+            inherit
+              inputs
+              kp2pml30-moe
+              kp2pml30-moe-backend
+              data
+              ;
             system = "x86_64-linux";
           };
         };
@@ -566,6 +582,7 @@
                 grafana = true;
                 hooks = true;
                 minecraft = true;
+                zulip = true;
                 canaries = {
                   plant = true;
                   honeypot = true;
