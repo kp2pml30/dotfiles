@@ -328,8 +328,11 @@
 
               boot.binfmt.emulatedSystems = [ "aarch64-linux" ];
 
-              # Root-equivalent: no boundary between this and the main user
-              nix.settings.trusted-users = [ "kp2pml30-work" ];
+              # Root-equivalent: no boundary between these and the main user
+              nix.settings.trusted-users = [
+                "kp2pml30-work"
+                "kp2pml30-work-personal"
+              ];
             })
 
             ./nix/hardware/mini.nix
@@ -391,6 +394,13 @@
 
                 # A new one needs its UID in dotfiles-private's data/uids.toml
                 accounts.kp2pml30-work = {
+                  agent = {
+                    enable = true;
+                    skipPermissions = true;
+                  };
+                  docker = true;
+                };
+                accounts.kp2pml30-work-personal = {
                   agent = {
                     enable = true;
                     skipPermissions = true;
