@@ -13,6 +13,8 @@ user_pref("dom.security.https_only_mode_ever_enabled", true);
 user_pref("network.trr.mode", 3);
 user_pref("network.trr.uri", "https://dns.kp2pml30.moe/dns-query");
 user_pref("network.trr.custom_uri", "https://dns.kp2pml30.moe/dns-query");
+// resolves to private addresses, which DoH answers may not contain
+user_pref("network.trr.excluded-domains", "vpn.genlayerlabs.com");
 
 user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.search.serpEventTelemetryCategorization.regionEnabled", false);
