@@ -187,6 +187,9 @@ in
     proxy_interfaces = "${data.network.machines.vdsina.ipv4}, [${data.network.machines.vdsina.ipv6}]";
   };
 
+  # A PTR lookup of a container's address takes 15 s, longer than Zulip waits for the handshake
+  services.postfix.submissionsOptions.smtpd_peername_lookup = "no";
+
   # Spamhaus & co refuse queries arriving through public resolvers
   services.knot-resolver = {
     enable = true;
