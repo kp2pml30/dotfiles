@@ -260,7 +260,8 @@ lib.mkMerge [
           zulip-postgresql-proxy = {
             description = "PostgreSQL for Zulip's containers";
             serviceConfig = {
-              ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd /run/postgresql/.s.PGSQL.${toString postgresqlPort}";
+              # Zulip must not use up the connections of others, 100 in total
+              ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd --connections-max=50 /run/postgresql/.s.PGSQL.${toString postgresqlPort}";
               DynamicUser = true;
               PrivateNetwork = true;
             };
