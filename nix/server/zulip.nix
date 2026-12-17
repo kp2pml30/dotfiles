@@ -61,6 +61,30 @@ let
   postgresqlImage = "zulip/zulip-postgresql:${postgresqlMajor}";
   postgresqlDigest = "sha256:e71ba8616fa42cdc1b248f51263d9290c29681cb8c1992eb9b498af0bb656b29";
 
+  postgresqlPort = config.services.postgresql.settings.port;
+  # Dictionaries of Zulip's full-text search
+  searchData = pkgs.runCommand "zulip-tsearch-data" { } ''
+    dir=$out/share/postgresql/tsearch_data
+    mkdir -p "$dir"
+    ln -s ${pkgs.hunspellDicts.en_US}/share/hunspell/en_US.aff "$dir/en_us.affix"
+    ln -s ${pkgs.hunspellDicts.en_US}/share/hunspell/en_US.dic "$dir/en_us.dict"
+    cp ${./zulip_english.stop} "$dir/zulip_english.stop"
+  '';
+  # Zulip's migrations do the rest
+  databaseSetup = pkgs.writeText "zulip-database-setup.sql" ''
+    \set ON_ERROR_STOP on
+    \set password `cat "$CREDENTIALS_DIRECTORY/password"`
+    SELECT 'CREATE ROLE zulip LOGIN'
+      WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'zulip') \gexec
+    ALTER ROLE zulip PASSWORD :'password';
+    ALTER ROLE zulip SET search_path TO zulip, public;
+    SELECT $$CREATE DATABASE zulip OWNER zulip TEMPLATE template0
+      ENCODING 'UTF8' LC_COLLATE 'C' LC_CTYPE 'C.UTF-8'$$
+      WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'zulip') \gexec
+    \connect zulip
+    CREATE SCHEMA IF NOT EXISTS zulip AUTHORIZATION zulip;
+  '';
+
   containers = {
     zulip-database = {
       image = "${postgresqlImage}@${postgresqlDigest}";
@@ -183,7 +207,10 @@ lib.mkMerge [
       (import ./isolated-container.nix {
         inherit lib iface;
         nat = false;
-        hostPorts = [ 465 ];
+        hostPorts = [
+          465
+          postgresqlPort
+        ];
       })
       {
         assertions = [
@@ -216,9 +243,60 @@ lib.mkMerge [
           ) containers;
         };
 
-        networking.firewall.interfaces.${iface}.allowedTCPPorts = [ 465 ];
+        networking.firewall.interfaces.${iface}.allowedTCPPorts = [
+          465
+          postgresqlPort
+        ];
+
+        services.postgresql = {
+          enable = true;
+          extensions = [ searchData ];
+          # The proxy's own user is no role, so containers fail peer authentication as anyone else
+          authentication = ''
+            local zulip zulip scram-sha-256
+            local all   zulip reject
+          '';
+        };
+
+        systemd.sockets.zulip-postgresql-proxy = {
+          description = "PostgreSQL for Zulip's containers";
+          wantedBy = [ "sockets.target" ];
+          listenStreams = [ "${gateway}:${toString postgresqlPort}" ];
+          # Docker creates the bridge later
+          socketConfig.FreeBind = true;
+        };
 
         systemd.services = {
+          zulip-postgresql-proxy = {
+            description = "PostgreSQL for Zulip's containers";
+            serviceConfig = {
+              ExecStart = "${config.systemd.package}/lib/systemd/systemd-socket-proxyd /run/postgresql/.s.PGSQL.${toString postgresqlPort}";
+              DynamicUser = true;
+              PrivateNetwork = true;
+            };
+          };
+
+          zulip-database-setup = {
+            description = "Zulip's database and its role";
+            wantedBy = [ "multi-user.target" ];
+            requires = [
+              "postgresql.target"
+              "zulip-setup.service"
+            ];
+            after = [
+              "postgresql.target"
+              "zulip-setup.service"
+            ];
+            path = [ config.services.postgresql.finalPackage ];
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              User = "postgres";
+              LoadCredential = "password:${secretsDir}/postgres";
+            };
+            script = "psql -X -d postgres -f ${databaseSetup}";
+          };
+
           zulip-setup = {
             description = "Zulip's docker network and internal passwords";
             requires = [ "docker.service" ];
