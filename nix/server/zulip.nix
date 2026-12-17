@@ -138,7 +138,8 @@ let
       ports = [ "127.0.0.1:${toString ports.zulip}:80" ];
       environment = {
         SETTING_EXTERNAL_HOST = fqdn;
-        SETTING_ZULIP_ADMINISTRATOR = data.mail.reserved.owner + "@${data.mail.domain}";
+        # Also the From of some mails, so it must be the login's own
+        SETTING_ZULIP_ADMINISTRATOR = sender;
         TRUST_GATEWAY_IP = "True";
 
         SETTING_REMOTE_POSTGRES_HOST = "zulip-database";
